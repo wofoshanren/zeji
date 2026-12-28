@@ -239,6 +239,21 @@
       });
     }
 
+    /* ---- 四之二、扶山旺相休囚（原书 p125-126 扶山旺相；协纪卷34「山值休囚月亦不吉」
+       「扶龙山相主命必择龙山主命旺相之月」）：以月令论坐山五行旺衰。 ---- */
+    if (C.wxState && info.monthZhi != null) {
+      var st = C.wxState(info.monthZhi, wx);
+      var stW = { '旺': 6, '相': 4, '休': 0, '囚': -4, '死': -6 }[st];
+      if (stW) {
+        adj += stW;
+        hits.push({
+          t: stW > 0 ? 'good' : 'bad', k: '扶山' + st + '气', w: Math.abs(stW),
+          d: '月令' + C.ZHI[info.monthZhi] + '，坐山' + shan + '（' + wx + '）当月为「' + st + '」气。'
+            + (stW > 0 ? '协纪卷34云扶山必择旺相之月，山得令气。' : '协纪卷34云「山值休囚月亦不吉」，山气衰弱。')
+        });
+      }
+    }
+
     /* ---- 五、化解：三奇、二德、贵人禄马到山（只可化解，不可硬克） ---- */
     var hua = 0, why = [];
     var qiSet = {};
@@ -317,8 +332,8 @@
     }
     if (mS.indexOf(gong) >= 0) {
       fangCands.push({
-        k: '月三煞', w: 5,
-        d: '本月三煞在' + mS.map(function (z) { return C.ZHI[z]; }).join('') + '方，坐山犯之。'
+        k: '月三煞', w: 12,
+        d: '本月三煞在' + mS.map(function (z) { return C.ZHI[z]; }).join('') + '方，坐山犯之。协纪卷34三煞条末云「月三煞仿此」，制化之法与年三煞同；惟岁君月建之力有别（卷34「岁君与月建之力极大」、月建较轻），故重扣而不否决，整月犯煞宜避月或制化。'
       });
     }
 
@@ -472,6 +487,32 @@
     else if (csN === 1) { adj += 3; hits.push({ t: 'good', k: '长生补龙', w: 3, d: '日课地支见' + wx + '龙长生' + C.ZHI[CS[wx]] + '，助龙气。' }); }
     if (lgN >= 2) { adj += 6; hits.push({ t: 'good', k: '四临官补龙', w: 6, d: '日课地支' + C.ZHI[LG[wx]] + '（' + wx + '龙临官）' + lgN + '见，协纪四临官格补龙。' }); }
     else if (lgN === 1) { adj += 3; hits.push({ t: 'good', k: '临官补龙', w: 3, d: '日课地支见' + wx + '龙临官' + C.ZHI[LG[wx]] + '，助龙气。' }); }
+    /* 官旺（帝旺）局、临官带禄、纳音补龙、秀气（协纪卷33补龙诸格）：
+       帝旺支按龙五行阳干取：水子、木卯、火午、金酉、土午（戊帝旺午）。
+       官旺局＝帝旺与临官并见或帝旺重见；临官带禄＝临官支见且天干禄到临官支；
+       纳音补龙＝日课纳音生扶龙五行者多见；秀气＝天干见龙所生之行（泄秀）且支见长生/临官。 */
+    var DW = { '水': 0, '木': 3, '火': 6, '金': 9, '土': 6 };
+    var dwN = ps.filter(function (p) { return p.gz.zhi === DW[wx]; }).length;
+    if (dwN >= 1 && (lgN >= 1 || dwN >= 2)) {
+      adj += 8; hits.push({ t: 'good', k: '官旺局补龙', w: 8, d: '日课见' + wx + '龙帝旺' + C.ZHI[DW[wx]] + (lgN >= 1 ? '与临官' + C.ZHI[LG[wx]] + '并见' : '重见') + '，协纪临官帝旺（官旺）局，龙气极旺。' });
+    } else if (dwN === 1) {
+      adj += 4; hits.push({ t: 'good', k: '帝旺补龙', w: 4, d: '日课地支见' + wx + '龙帝旺' + C.ZHI[DW[wx]] + '，助龙气。' });
+    }
+    if (lgN >= 1 && ps.some(function (p) { return LU[p.gz.gan] === LG[wx] && C.GAN_WUXING[p.gz.gan] === wx; })) {
+      adj += 5; hits.push({ t: 'good', k: '临官带禄', w: 5, d: '日课临官支' + C.ZHI[LG[wx]] + '见，且天干禄到临官，协纪临官带禄格，补龙有力。' });
+    }
+    var nayinSheng = 0, nayinBi = 0, nayinKe = 0;
+    ps.forEach(function (p) {
+      var idx60 = ((6 * p.gz.gan - 5 * p.gz.zhi) % 60 + 60) % 60;
+      var nwx = FJ_NAYIN[Math.floor(idx60 / 2)].charAt(2);
+      if (SHENG[nwx] === wx) nayinSheng++; else if (nwx === wx) nayinBi++;
+      if (KE[nwx] === wx) nayinKe++;
+    });
+    if (nayinSheng >= 2 || nayinSheng + nayinBi >= 3) { adj += 6; hits.push({ t: 'good', k: '纳音补龙', w: 6, d: '日课纳音生龙' + nayinSheng + '柱、比和' + nayinBi + '柱，生扶' + wx + '龙，协纪纳音补龙格。' }); }
+    else if (nayinKe >= 2) { adj -= 6; hits.push({ t: 'bad', k: '纳音克龙', w: 6, d: '日课纳音' + nayinKe + '柱克' + wx + '龙，纳音伤龙。' }); }
+    if ((csN >= 1 || lgN >= 1) && ps.some(function (p) { return SHENG[wx] === C.GAN_WUXING[p.gz.gan]; })) {
+      adj += 5; hits.push({ t: 'good', k: '秀气补龙', w: 5, d: '日课天干见' + wx + '龙所生之' + SHENG[wx] + '（泄秀），且地支见长生/临官，协纪秀气格，龙气发秀。' });
+    }
     var zhiSet = {}, ganSet = {};
     ps.forEach(function (p) { zhiSet[p.gz.zhi] = 1; ganSet[p.gz.gan] = 1; });
     if (Object.keys(zhiSet).length === 1) { adj += 8; hits.push({ t: 'good', k: '地支一气', w: 8, d: '日课' + (ps.length === 4 ? '四柱' : '年月日三支') + '同为' + C.ZHI[ps[0].gz.zhi] + '，协纪地支一气格。' }); }

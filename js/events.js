@@ -252,11 +252,12 @@
     {
       id: 'qizang', name: '启攒', cat: '阴宅', glyph: '攒',
       desc: '启攒迁葬、开坟移骨。',
-      yi: merge(COMMON_YI, ['六合', '鸣吠']),
-      ji: merge(COMMON_JI, ['土符', '月建', '四废', '四穷', '四忌', '地囊']),
+      yi: merge(COMMON_YI, ['六合', '鸣吠对']),
+      ji: merge(COMMON_JI, ['土符', '月建', '四废', '地囊', '五墓']), // 四穷四忌协纪卷十止忌安葬，启攒删
       jcYi: ['除', '定', '执', '成', '闭'], jcJi: ['平', '收', '破', '建', '开', '满'], // 同安葬建除，p.97 未明列 UNKNOWN
       veto: ['月破', '岁破', '四离', '四绝', '土符'],
-      tip: '书 p.97 启攒择日：忌月破、土符、土府、土瘟等煞；启攒大吉日已入评分。逾百日/启攒以仙命（出生年）为太极点。'
+      extra: 'qizang',
+      tip: '书 p.97 启攒择日：宜鸣吠对日（协纪卷五），忌月破、土符、土府、复日、重日、五墓；四穷四忌协纪卷十止忌安葬，启攒不忌。启攒大吉日已入评分，每月吉日表原书图片转录不清跳过。逾百日/启攒以仙命（出生年）为太极点。'
     },
     /* ---------------- 祈福医病 ---------------- */
     {
@@ -425,6 +426,32 @@
   EVENTS.forEach(function (e) {
     e.zm = ZM[e.id] || { n: 1, roles: ['事主'], need: false, kind: 'work', why: '' };
     BY_ID[e.id] = e;
+  });
+
+
+  /* 卷十一核心星逐事宜忌（v15）：劫煞/灾煞/月煞协纪卷十一几乎每条都忌，扩至除入学（忌无）、
+     祭祀（唯忌天狗）外全部事项；大时忌筑室会亲、天吏忌临官远行、游祸忌请医祀神、
+     九空忌修造货财、五墓忌营造嫁娶，按义例随事添加。吉星民日王日不将天巫普护福生按卷十所宜。 */
+  var CORE_JI_ALL = ['月劫煞', '月灾煞', '月煞'];
+  var CORE_JI = {
+    '大时': ['jiaqu','dinghun','ruzai','shuzhao','dongtu','xiuzao','chufang','anmen','anzao','chuhuo','fangshui','anzang','potu','qizang'],
+    '天吏': ['shangguan','qiucai','gouche'],
+    '游祸': ['qiuyi','jisi','qifu'],
+    '九空': ['kaiye','licai','ruzai','shuzhao','dongtu','xiuzao','chufang','anmen','anzao','fangshui'],
+    '五墓': ['jiaqu','dinghun','shuzhao','dongtu','xiuzao','ruzai','anzang','potu','qizang']
+  };
+  var CORE_YI = {
+    '民日': ['kaiye','licai','jiaqu','dinghun','shengxue','ruzai','chuhuo'],
+    '王日': ['shangguan'],
+    '不将': ['jiaqu','dinghun'],
+    '天巫': ['qifu','jisi','qiuyi'],
+    '普护': ['qifu','jisi','qiuyi'],
+    '福生': ['qifu','jisi']
+  };
+  EVENTS.forEach(function (e) {
+    if (e.id !== 'ruxue' && e.id !== 'jisi') e.ji = merge(e.ji, CORE_JI_ALL);
+    Object.keys(CORE_JI).forEach(function (k) { if (CORE_JI[k].indexOf(e.id) >= 0) e.ji = merge(e.ji, [k]); });
+    Object.keys(CORE_YI).forEach(function (k) { if (CORE_YI[k].indexOf(e.id) >= 0) e.yi = merge(e.yi, [k]); });
   });
 
   /* ---------- 事项专有凶日（依第二章各节） ---------- */
@@ -765,14 +792,14 @@
       if (FURI[lmP] && FURI[lmP].indexOf(GAN[dg]) >= 0)
         out.push({ name: '重丧日', level: 2, desc: '破土忌重丧日（原书 p.96），即复日双干之日。' });
     }
-    if (ev.extra !== 'anzang') return out;
+    if (ev.extra !== 'anzang' && ev.extra !== 'qizang') return out; // 启攒同判复日重日（无三丧）
     // 重日：巳日、亥日；德赦六合遇之不忌（协纪卷十）
     var luckN = ss ? ss.lucky.map(function (x) { return x.name; }) : [];
     var hasDeSet = DE_SET.some(function (n) { return luckN.indexOf(n) >= 0; });
     if ((dz === 5 || dz === 11) && !hasDeSet) out.push({ name: '重日', level: 3, desc: '重丧之日，安葬大忌（德赦六合遇之则不忌，今无）。' });
     // 三丧日：春辰、夏未、秋戌、冬丑
     var sanSang = [4, 7, 10, 1][season];
-    if (dz === sanSang) out.push({ name: '三丧日', level: 3, desc: '三丧日，忌安葬。' });
+    if (ev.extra === 'anzang' && dz === sanSang) out.push({ name: '三丧日', level: 3, desc: '三丧日，忌安葬。' });
     // 复日：协纪卷五历例双干（正七甲庚、二八乙辛、三九六十二戊己、四十丙壬、五十一丁癸）；
     // 按语「复日之忌固不可从……鸣吠遇复日则忌，德赦六合遇复日则不忌」，故常例 lv2 不否决，
     // 鸣吠同日加重 lv3 入否决，遇天德/月德/天赦/六合则不判
@@ -804,11 +831,16 @@
     var G = 0, B = 0;
 
     var hasTianxi = ss.lucky.some(function (x) { return x.name === '天喜'; });
+    var hasLiucai = ss.unlucky.some(function (x) { return x.name === '流财煞'; });
     ss.lucky.forEach(function (o) {
       if (o.name === '天医' && hasTianxi) return; // 天医与天喜同位（正月戌顺行），同位只计其一
+      if (o.name === '月财' && hasLiucai) return; // 流财煞≈月财同位异名（卷三十六），只计凶一面
+      if (o.name === '生气' && info.jianchu.name === '开') return; // 开日即生气同位，建除已计
+      if (o.name === '吉期' && info.jianchu.name === '除') return; // 除日即吉期同位，建除已计
+      if (o.name === '天巫' && info.jianchu.name === '满') return; // 满日即天巫同位，建除已计
       var w = o.level === 3 ? 10 : o.level === 2 ? 7 : 4;
       if (ev.yi.indexOf(o.name) >= 0) { w *= 1.5; reasons.push({ t: 'good', k: o.name, w: w, d: o.desc }); }
-      else { w *= 0.6; }
+      else { w *= 0.15; } // v15 非本事凶系数 0.3→0.15 // v15 非本事吉系数 0.6→0.3，突出随事差异
       G += w;
     });
 
@@ -821,6 +853,8 @@
     ss.unlucky.forEach(function (o) {
       if (o.name === '大耗' && hasYuepo) return;
       if (o.name === '地火' && hasYueyan) return;
+      if (o.name === '真灭没' && ss.unlucky.some(function (x) { return x.name === '朱雀'; })) return; // 朱雀即真灭没同位
+      if (o.name === '天火' && ss.unlucky.some(function (x) { return x.name === '月灾煞'; })) return; // 天火属灾煞同位
       if (o.name === '杨公忌' || o.level === 0) { // 辨讹已驳，只提示不扣分不否决
         reasons.push({ t: 'bad', k: '杨公忌（民俗提示）', w: 0, p: 1, d: o.desc });
         return;
@@ -837,7 +871,7 @@
           reasons.push({ t: 'bad', k: o.name, w: w, d: o.desc });
         }
       }
-      else { w *= 0.3; }
+      else { w *= 0.15; } // v15 非本事凶系数 0.3→0.15
       if (ev.veto.indexOf(o.name) >= 0 || (GLOBAL_VETO.indexOf(o.name) >= 0 && !(GLOBAL_EXEMPT[ev.id] && o.name !== '岁破'))) vetoHit.push(o.name);
       B += w;
     });
@@ -921,6 +955,27 @@
         reasons.push({ t: 'bad', k: '满月·日干' + stage, w: 6, d: '满月以小孩日干' + C.GAN[kidGan] + '十二长生为核心（原书 p.59），今值' + stage + '，不吉。' });
       }
     }
+
+    // 小孩出生核心（p.58）：日干十神对母亲年干、长生阶段、胎元提示
+    if (ev.id === 'chusheng') {
+      var dayGan = info.gz.day.gan;
+      var csS = global.ZeZhuming ? global.ZeZhuming.CHANGSHENG[dayGan] : null;
+      if (csS != null) {
+        var sIdx = dayGan % 2 === 0 ? C.mod(info.gz.day.zhi - csS, 12) : C.mod(csS - info.gz.day.zhi, 12);
+        var STG = ['长生','沐浴','冠带','临官','帝旺','衰','病','死','墓','绝','胎','养'];
+        if (['长生','冠带','临官','帝旺'].indexOf(STG[sIdx]) >= 0) { s += 7; reasons.push({ t: 'good', k: '出生·日干' + STG[sIdx], w: 7, d: '小孩日干' + C.GAN[dayGan] + '值' + STG[sIdx] + '（原书 p.58 长生冠带临官帝旺为先）。' }); }
+        else if (['病','死','墓','绝'].indexOf(STG[sIdx]) >= 0) { s -= 6; reasons.push({ t: 'bad', k: '出生·日干' + STG[sIdx], w: 6, d: '小孩日干' + C.GAN[dayGan] + '值' + STG[sIdx] + '，不吉（原书 p.58）。' }); }
+      }
+      if (zm && zm.people && zm.people[0] && zm.people[0].pillars && global.ZeZhuming && global.ZeZhuming.shiShen) {
+        var momGan = zm.people[0].pillars.yearGan;
+        var SS_CN = { shishen: '食神', shangguan: '伤官', zhengyin: '正印', qisha: '七杀', pianyin: '偏印' };
+        var ssName = SS_CN[global.ZeZhuming.shiShen(momGan, dayGan)] || '';
+        if (['食神','伤官','正印'].indexOf(ssName) >= 0) { s += 6; reasons.push({ t: 'good', k: '出生·日干' + ssName, w: 6, d: '日干对母亲年干为' + ssName + '，原书 p.58 食伤正印为先。' }); }
+        else if (['七杀','偏印'].indexOf(ssName) >= 0) { s -= 4; reasons.push({ t: 'bad', k: '出生·日干' + ssName, w: 4, d: '日干对母亲年干为' + ssName + '，非原书 p.58 所先。' }); }
+      }
+      var taiYuan = C.GAN[C.mod(info.gz.month.gan + 1, 10)] + C.ZHI[C.mod(info.gz.month.zhi + 3, 12)];
+      reasons.push({ t: 'good', k: '胎元提示', w: 1, p: 1, d: '本月胎元' + taiYuan + '（月柱干进一位支进三位），原书 p.58 谓胎元命宫相扶，须合小孩四柱全盘论，本站只提示。' });
+    }
     // 升学文昌三表（p.60）：本命文昌（学生日干）、流年文昌（当年年干）、天禄星（学生年干）
     if (ev.id === 'shengxue') {
       var WENCHANG60 = [5, 6, 8, 9, 8, 9, 11, 0, 2, 3]; // 甲巳乙午丙申丁酉戊申己酉庚亥辛子壬寅癸卯
@@ -976,12 +1031,12 @@
     if (ev.jcJi.indexOf(jcName) >= 0 && !(jcName === '破' && hasYuepo) && !(jcName === '建' && hasYuejian)) { s -= 9; reasons.push({ t: 'bad', k: '建除' + jcName + '日', w: 9, d: '建除十二神中忌用之日。' }); }
 
     // 黄黑道
-    if (info.huanghei.isHuang) { s += 6; reasons.push({ t: 'good', k: info.huanghei.name + '（黄道）', w: 6, d: '黄道吉日，百事顺遂。' }); }
+    if (info.huanghei.isHuang) { s += 2; reasons.push({ t: 'good', k: info.huanghei.name + '（黄道）', w: 2, d: '黄道吉日，百事顺遂。' }); }
     else if (!((info.huanghei.name === '朱雀' || info.huanghei.name === '天牢') &&
                ev.ji.indexOf(info.huanghei.name) >= 0 &&
                ss.unlucky.some(function (x) { return x.name === info.huanghei.name; }))) {
       // 朱雀/天牢神煞已扣分时，黑道同位不重复扣
-      s -= 6; reasons.push({ t: 'bad', k: info.huanghei.name + '（黑道）', w: 6, d: '黑道凶日，诸事宜慎。' });
+      s -= 2; reasons.push({ t: 'bad', k: info.huanghei.name + '（黑道）', w: 2, d: '黑道凶日，诸事宜慎。' });
     }
 
     // 日干旺衰
@@ -1087,6 +1142,8 @@
     // 五离：协纪卷十嫁娶不忌、德合赦三合六合可解；仅订婚/立券随事扣分（德解见 KEJIE），不再封顶
 
     if (vetoHit.length) s = Math.min(s, 26);
+    // 上吉门槛（v15）：须含德合赦愿三合六合之一（DE_SET），否则封顶 81 列吉
+    if (s >= 82 && !ss.lucky.some(function (x) { return DE_SET.indexOf(x.name) >= 0; })) s = 81;
     s = Math.round(Math.max(4, Math.min(98, s)));
 
     var grade, label;

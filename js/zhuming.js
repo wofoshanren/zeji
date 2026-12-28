@@ -240,7 +240,7 @@
       course.push({ pos: '时', g: hg.gan, z: hg.zhi, name: hg.name, label: '时辰' });
     }
 
-    list.forEach(function (p) {
+    list.forEach(function (p, pIdx) {
       if (!p) return;
       var r = { name: p.name, role: p.role, sex: p.sex, hits: [], adj: 0, pillars: p, month: null };
       var ZG = p.yearGan, ZZ = p.yearZhi;
@@ -553,8 +553,13 @@
         }
       }
 
+      /* v15 主次权重：第一人为主（嫁娶女命、宅长、化命皆列第一），权重1.0；
+         其余为辅权重0.6，书云女命为主要吉利、造以宅长为主、葬以亡人为主。
+         否决不分主次，任一人犯大忌仍否决。 */
+      r.weight = pIdx === 0 ? 1 : 0.6;
+      r.adjWeighted = Math.round(r.adj * r.weight);
       out.people.push(r);
-      out.adj += r.adj;
+      out.adj += r.adjWeighted;
     });
 
     /* v14 非线性压缩：|adj|≤16 原值，超出部分按 0.4 斜率递增，单调保留区分度，
@@ -567,7 +572,10 @@
     return out;
   }
 
-  /* ---------- 时辰层判定 ----------
+  /* ---------- 时辰层判定（唯一口径） ----------
+     v15：时辰吉凶以 analyzeHours 为唯一口径。shensha.js 的 hourLucky 为旧双层
+     判定（贵人禄合冲与此重复、阈值不一，同一时辰可一吉一平），界面应只用
+     analyzeHours，hourLucky 待父级在 shensha/app 侧删除或标注废弃，勿再并显。
      日评分判年月日三柱（见 analyze 注），时辰吉凶在此单独判，供选定日后择时。
      依据协纪时辰通例：天乙贵人到时为贵人时、禄到时为禄时，皆吉时；
      时支冲主命年支为时冲命，书云四冲中「时冲为轻」，只扣分不否决；
@@ -630,6 +638,15 @@
       if (mod(z - dZ, 12) === 6) {
         adj -= 10;
         notes.push('时支' + ZHI[z] + '冲日支' + ZHI[dZ] + '，破日，宜避');
+      }
+      /* 协纪卷34用时法：时刑次凶、五不遇时次凶（时干克日干） */
+      if (z !== dZ && mod(z - dZ, 12) !== 6 && (XING[dZ] === z || XING[z] === dZ)) {
+        adj -= 6;
+        notes.push('时刑：时支' + ZHI[z] + '刑日支' + ZHI[dZ] + '，协纪卷34「时刑次凶」，宜避');
+      }
+      if (ganKeGan(hg.gan, dG) && GANHE[dG] !== hg.gan) {
+        adj -= 8;
+        notes.push('五不遇时：时干' + GAN[hg.gan] + '克日干' + GAN[dG] + '，协纪卷34「五不遇时次凶……切忌之」，宜避');
       }
       if (shanGong != null && mod(z - shanGong, 12) === 6) {
         adj -= 12;

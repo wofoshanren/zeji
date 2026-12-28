@@ -2043,3 +2043,49 @@ button.hour.sel{outline:2px solid #8c2b22;outline-offset:-2px}
 .sw-update{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:200;display:flex;gap:10px;align-items:center;padding:10px 16px;border-radius:24px;background:#3c2d1e;color:#fff8ef;box-shadow:0 6px 24px rgba(0,0,0,.28);font-size:14px}
 .sw-update button{font:inherit;padding:4px 14px;border:0;border-radius:16px;background:#8c2b22;color:#fff8ef;cursor:pointer}
 @media print{.sw-update{display:none}}
+
+/* ---- v14.2 主命输入优化 ---- */
+.zm-year-row { display: flex; align-items: center; gap: 8px; }
+.zm-year-row .zm-year { flex: 0 1 130px; }
+.zm-year-gz { font-family: var(--serif); font-size: 13px; color: var(--cinnabar); letter-spacing: .04em; }
+.zm-year-gz small { display: block; font-family: var(--sans); font-size: 10px; color: var(--ink-3); letter-spacing: 0; }
+.zm-zodiac-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.zm-zodiac {
+  flex: 0 1 130px; padding: 5px 7px; border: 1px solid var(--line); border-radius: 3px;
+  background: var(--paper-2); color: var(--ink); font-size: 12.5px; font-family: var(--sans); outline: none;
+}
+.zm-zodiac:focus { border-color: var(--cinnabar-2); }
+.zm-zodiac-years { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.zm-zodiac-year {
+  border: 1px solid var(--line); background: var(--paper-2); color: var(--ink-2);
+  font-size: 11.5px; padding: 5px 8px; border-radius: 3px; cursor: pointer; font-family: var(--sans);
+}
+.zm-zodiac-year:hover { border-color: var(--cinnabar-2); color: var(--cinnabar); }
+.zm-zodiac-year.on { background: var(--cinnabar); border-color: var(--cinnabar); color: #fff6ec; }
+.zm-clear-one {
+  margin-left: auto; border: 1px solid var(--line); background: var(--paper-2);
+  color: var(--ink-3); font-size: 11px; padding: 3px 8px; border-radius: 3px; cursor: pointer;
+  font-family: var(--sans); line-height: 1.4;
+}
+.zm-clear-one:hover { border-color: var(--cinnabar-2); color: var(--cinnabar); }
+.zm-head .zm-clear-one + .zm-del { margin-left: 0; }
+.zm-leap-badge {
+  display: inline-block; background: var(--cinnabar); color: #fff6ec;
+  font-size: 11px; font-weight: 700; line-height: 1; padding: 3px 6px;
+  border-radius: 2px; letter-spacing: .06em; vertical-align: 1px;
+}
+.zm-leap-line { margin: 6px 0 0; font-size: 11.5px; color: var(--cinnabar); }
+.no-save-tip {
+  border: 1px solid var(--cinnabar-2); background: var(--paper-3);
+  color: var(--cinnabar); border-radius: 3px; padding: 6px 8px; margin: 0 0 10px;
+}
+body.no-save #zmHost .zm-card { border-style: dashed; }
+@media (max-width: 520px) {
+  .zm-zodiac, .zm-year-row .zm-year { flex-basis: 112px; }
+  .zm-zodiac-year { padding: 7px 9px; }
+}
+
+/* v15：凡例闰月口径小表 */
+.leap-tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.leap-tbl{min-width:560px}
+.leap-tbl td:first-child{white-space:normal;min-width:150px}

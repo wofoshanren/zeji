@@ -20,7 +20,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="择吉一本通">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="css/style.css?v=14">
+<link rel="stylesheet" href="css/style.css?v=15">
 </head>
 <body>
 
@@ -116,6 +116,15 @@
             </label>
             <span class="micro ts-tip" style="margin:0">开：23:00–23:59 出生按次日日柱排主命；关（默认）：按当日日柱</span>
           </div>
+          <div class="ts-row no-save-row">
+            <label class="switch switch-mini">
+              <input type="checkbox" id="noSaveOn">
+              <span class="track"></span>
+              <span class="switch-label">不保存本次输入</span>
+            </label>
+            <span class="micro ts-tip" style="margin:0">给人择日／公用电脑时开启：主命、坐山、真太阳时只留本页，不写本机存储</span>
+          </div>
+          <p class="micro no-save-tip" id="noSaveTip" hidden></p>
           <div id="zmHost"></div>
           <p class="micro" id="zmNote"></p>
           <button type="button" class="btn-clear" id="btnClearLocal">清除本机保存资料</button>
@@ -201,6 +210,23 @@
           <li>口径说明：本站日期以北京时间为准；节气按交节时刻切换（v10 起），主命生于立春或节气交节当日者，年柱、月柱以交节时刻前后分界。23 时子时默认按当日日柱起时（晚子时不换日）；主命区可开「晚子时换日」，开后 23:00–23:59 出生按次日日柱排柱。日课交节当日卡片与详情标注交节时刻，交节前用事属上一节气月建，宜避开交节前后。只填出生年者，若在立春（约 2 月 4 日）前出生，年命属上一年，请选上一年。杨公忌为后世通书民俗口径，《钦定协纪辨方书》卷三十六《辨讹》已明驳之，本站仅作民俗提示，不作一票否决。</li>
           <li>通行/代码设定说明：杨公忌十三日、五离起例（申酉日）为通书通行口径，《择吉一本通》原书未载其起例；本站评分分值与吉凶分级（lv 分级、一票否决封顶等）为代码量化设定，原书仅有「大煞避之、中煞制化、小煞不必制化」之定性原则，无分值。补龙、扶山、相主日评分默认判年月日三柱；在日课详情点选时辰，即以时支重算四柱分（协纪四柱八字法）。填罗盘度数者，分金判定并入扶山分，孤虚空亡分金于风水类大扣。真太阳时换算 = 北京时间 + 经度修正（填东经度数则按 (经度−120)×4 分，否则用原书第 176 页省级表约值）+ 按出生日期的均时差（全年约 −14～+16 分钟）；1986–1991 年夏令时期间出生者钟点可能快 1 小时，本站只提示不自动扣除。</li>
         </ul>
+        <p><b>闰月口径</b>——协纪与原书对闰月多未逐项明言，本站现行取法如下，不把闰月一概当平月、也不一概跳过：</p>
+        <div class="leap-tbl-wrap">
+          <table class="nature-tbl leap-tbl">
+            <thead><tr><th>项目</th><th>闰月取法</th></tr></thead>
+            <tbody>
+              <tr><td>月建神煞、建除、黄黑道</td><td>按节气月（月建）判，闰月不另起一月，随当日交节月建。</td></tr>
+              <tr><td>每月吉日、嫁娶大／小利日、复日／重丧日</td><td>按节气月序判（月以交节为界），不按农历闰月另列一表。</td></tr>
+              <tr><td>月忌</td><td>农历初五、十四、廿三，<b>闰月同忌</b>（协纪未明言闰月，本站取同忌）。</td></tr>
+              <tr><td>周堂（入宅、安香火、嫁娶、白虎、纳婿、安床、起灶、作灶）</td><td>按农历日序判，<b>闰月照判</b>；大小月按闰月实际天数（29 或 30 天）取表／序列。</td></tr>
+              <tr><td>女命利月</td><td>按农历月序判，闰月与同名平月同论（如闰六月同六月）。</td></tr>
+              <tr><td>杨公忌</td><td>只在平月对应农历月日作民俗提示，<b>闰月不判</b>。</td></tr>
+              <tr><td>门光星、出行忌十五、晦日、廿五忌迁</td><td>只判平月，<b>闰月不判</b>。故闰月廿五仍可值入宅周堂吉日，但不另判廿五忌迁。</td></tr>
+              <tr><td>大吉日等固定干支日</td><td>只看日干支，与农历是否闰月无关。</td></tr>
+              <tr><td>农历生日</td><td>闰月生日按实际闰月换算公历，不与同名平月混同。</td></tr>
+            </tbody>
+          </table>
+        </div>
       </article>
       <article>
         <h3>三、主命与相主</h3>
@@ -213,7 +239,7 @@
           <li><b>阴宅（安葬、破土）</b>——化命（亡人，即去世那年干支）为主、祭主为次。书云「葬以亡人之命为主」。</li>
         </ul>
         <p>关于只填出生年：书中说得极明白——「不用<strong>行年</strong>与姓音。行年就是几十几岁之类，姓音即是五姓修宅。世俗以此两者分吉凶，是<strong>错误</strong>的，所以不采用。」须辨者：<b>行年</b>指虚岁，<b>姓音</b>指五姓修宅，二者与「年命」不同。本书相主正是以<strong>出生年之干支（年命）</strong>为主，第四章明言「论命均以年命为主，不论生日」。故本站以年命立论；年月日时属附加资料，用来显示四柱、纳音，并在入宅一项参看屋主年干之十神与箭刃（羊刃）、天罡四煞。<b>只填出生年者，已合本书相主之法，并非「较粗」</b>；填齐月日时只是多一层参考。</p>
-        <p>主命填一次即存于本机浏览器，换事由不必重填；涉及隐私，资料不会上传。如需删除，可用左栏主命区下方的「清除本机保存资料」一键清除主命、坐山、候选日与真太阳时地区。</p>
+        <p>主命默认只填出生年即可（相主以生年论），填完整生日为加分层；填一次即存于本机浏览器，换事由不必重填，资料不会上传。给人择日或公用电脑时，可开主命区「不保存本次输入」，本次主命、坐山与真太阳时只留本页内存、不写本机存储，关闭开关恢复开启前资料，关页面即清。如需删除，可用左栏主命区下方的「清除本机保存资料」一键清除主命、坐山、候选日与真太阳时地区。</p>
       </article>
       <article>
         <h3>四、择日三类与坐山</h3>
@@ -268,7 +294,7 @@
   </section>
 
 </main>
-<footer class="site-foot">择吉一本通 · 正五行择日推演　v14 · 2026-12-28 更新</footer>
+<footer class="site-foot">择吉一本通 · 正五行择日推演　v15 · 2026-12-28 更新</footer>
 
 <!-- 日课详情抽屉 -->
 <div class="overlay" id="overlay"></div>
@@ -291,11 +317,11 @@
   <div class="cmp-body" id="cmpBody"></div>
 </aside>
 
-<script src="js/calendar.js?v=14"></script>
-<script src="js/zuoshan.js?v=14"></script>
-<script src="js/zhuming.js?v=14"></script>
-<script src="js/shensha.js?v=14"></script>
-<script src="js/events.js?v=14"></script>
-<script src="js/app.js?v=14"></script>
+<script src="js/calendar.js?v=15"></script>
+<script src="js/zuoshan.js?v=15"></script>
+<script src="js/zhuming.js?v=15"></script>
+<script src="js/shensha.js?v=15"></script>
+<script src="js/events.js?v=15"></script>
+<script src="js/app.js?v=15"></script>
 </body>
 </html>

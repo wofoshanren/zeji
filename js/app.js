@@ -3,7 +3,7 @@
  * ============================================================ */
 (function () {
   'use strict';
-  var APP_VERSION = 'v14 · 2026-12-28'; /* 与 index.html 资源 ?v=14、页脚同步 */
+  var APP_VERSION = 'v15 · 2026-12-28'; /* 与 index.html 资源 ?v=15、页脚同步 */
 
   var C = window.ZeCalendar, S = window.ZeShensha, E = window.ZeEvents,
       Z = window.ZeZhuming, Q = window.ZeZuoshan;
@@ -22,6 +22,35 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  /* 时辰只用 ZeZhuming.analyzeHours 一层判定（v15 合并旧双层显示）：
+     分数、等级、按语同源，避免同一时辰一吉一平。 */
+  var HOUR_RANGES = ['23-01', '01-03', '03-05', '05-07', '07-09', '09-11',
+    '11-13', '13-15', '15-17', '17-19', '19-21', '21-23'];
+  function analyzeHourLayer(info, zmList) {
+    if (!Z || typeof Z.analyzeHours !== 'function') return [];
+    var list = zmList || [], main = list[0] || {};
+    var rows = Z.analyzeHours(info, list, {
+      shan: state.zuoshan, long: state.lailong,
+      mainGan: main.yearGan, mainZhi: main.yearZhi
+    }) || [];
+    return rows.map(function (x, i) {
+      var score = x.score != null ? x.score : x['吉凶分'];
+      return {
+        zhi: x.zhi != null ? x.zhi : i,
+        name: x.name || '',
+        score: score,
+        notes: x.notes || x['按语'] || [],
+        range: HOUR_RANGES[x.zhi != null ? x.zhi : i] || ''
+      };
+    });
+  }
+  function hourLevel(score) {
+    return score >= 70 ? '吉时' : score < 60 ? '宜避' : '平';
+  }
+  function hourClass(score) {
+    return score >= 70 ? 'good best' : score < 60 ? 'bad' : 'mid';
+  }
+
   /* 日期合法性回读校验：拒绝 2026-02-31 这类被 Date 静默滚动的日期 */
   var MIN_DATE = new Date(1900, 1, 1), MAX_DATE = new Date(2100, 10, 30);
   function parseDateStr(str) {
@@ -91,7 +120,10 @@
     lastLong: null,
     rangeNotice: '',      // 日期钳制/链接日期异常的可见提示
     todayDate: new Date(today.getTime()), // 今日黄历当前查看日
-    scan: null            // 跨年扫描结果 {eventId, rows, done, total}
+    scan: null,           // 跨年扫描结果 {eventId, rows, done, total}
+    noSave: false,        // 不保存开关：开启后本次输入不写 localStorage
+    noSaveSnapshot: null, // 开启不保存前的已存资料快照，关闭时恢复
+    zmZodiac: {}          // 属相选年展开状态 {类别:槽位: 属相序号}，仅本次会话
   };
 
   var LS_KEY = 'zeshi.births.v2';
@@ -176,7 +208,7 @@
       cal: b.cal === 'lunar' ? 'lunar' : 'solar',
       y: intIn(b.y, 1900, 2100), m: intIn(b.m, 1, 12), d: intIn(b.d, 1, 31),
       ly: intIn(b.ly, 1900, 2100), lm: intIn(b.lm, 1, 12), ld: intIn(b.ld, 1, 30),
-      lleap: !!b.lleap, full: !!b.full,
+      lleap: !!b.lleap, full: !!b.full, expanded: !!b.expanded,
       hour: intIn(b.hour, -1, 11),
       clock: (typeof b.clock === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(b.clock)) ? b.clock : ''
     };
@@ -199,6 +231,7 @@
     return m;
   }
   function saveBirths() {
+    if (state.noSave) return; /* 不保存模式：只留内存，关页面即清 */
     try {
       state.birthMap[storageKind(currentKind())] = state.births;
       localStorage.setItem(LS_KEY, JSON.stringify(state.birthMap));
@@ -274,6 +307,7 @@
     return m;
   }
   function saveZs() {
+    if (state.noSave) return;
     try {
       state.zsMap[zsBucket()] = {
         shan: state.zuoshan, scene: state.zsScene, touched: state.zsTouched,
@@ -390,7 +424,7 @@
     for (var m = 1; m <= 12; m++) {
       h += '<option value="' + m + ':0"' + (!selLeap && selM === m ? ' selected' : '') + '>' + LUNAR_MONTH[m - 1] + '月</option>';
       if (leap === m) {
-        h += '<option value="' + m + ':1"' + (selLeap && selM === m ? ' selected' : '') + '>闰' + LUNAR_MONTH[m - 1] + '月</option>';
+        h += '<option value="' + m + ':1"' + (selLeap && selM === m ? ' selected' : '') + '>★闰' + LUNAR_MONTH[m - 1] + '月（闰月）</option>';
       }
     }
     return h;
@@ -444,6 +478,23 @@
     return zmExtraAllowed(ev) ? Math.max(base, state.births.length) : base;
   }
 
+  var ZODIAC = ['鼠', '牛', '虎', '兔', '龙', '蛇', '马', '羊', '猴', '鸡', '狗', '猪'];
+  function yearGzText(y) {
+    if (!y) return '';
+    var gz = C.yearGanZhi(y, C.jdn(y, 6, 1));
+    return gz.name + '年·' + ZODIAC[gz.zhi];
+  }
+  function hasFullBirth(b) {
+    if (!b) return false;
+    if (b.cal === 'lunar') return !!(b.ly && b.lm && b.ld);
+    return !!((b.y && b.m && b.d) || (b.hour != null && b.hour >= 0) || b.clock);
+  }
+  /* 默认只填年（简洁模式）；已有完整生日或用户展开过才显示完整表单 */
+  function effectiveZmMode(b) {
+    if (!b || b.mode === 'year') return 'year';
+    return (hasFullBirth(b) || b.expanded) ? 'full' : 'year';
+  }
+
   function buildZmForm(ev) {
     var host = $('#zmHost');
     var base = zmBaseCount(ev);
@@ -476,7 +527,8 @@
 
     for (var i = 0; i < n; i++) {
       var b = state.births[i] || {};
-      var mode = b.mode || 'full';
+      var mode = effectiveZmMode(b);
+      if (mode === 'year' && b.mode && b.mode !== 'year') b.mode = 'year';
       var cal = b.cal || 'solar';
       var isDeath = !!(ev.zm && ev.zm.death && ev.zm.death[i]) && !(ev.zm.kind === 'grave' && state.graveMode === 'xianming');
       var hint = (ev.zm && ev.zm.hints) ? ev.zm.hints[i] : '';
@@ -486,17 +538,37 @@
       html += '<div class="zm-card' + (isExtra ? ' zm-extra' : '') + '" data-slot="' + i + '" data-death="' + (isDeath ? 1 : 0) + '">'
         + '<div class="zm-head"><span class="zm-role">' + roleName + '</span>'
         + '<span class="zm-tag">' + (i === 0 ? '主' : isExtra ? '家人' : '次') + '</span>'
+        + '<button type="button" class="zm-clear-one" data-slot="' + i + '" title="只清除这一位主命资料">清除</button>'
         + (isExtra ? '<button type="button" class="zm-del" data-slot="' + i + '" title="移除这一位">×</button>' : '')
         + '</div>'
         + (hint ? '<p class="zm-hint">' + hint + '</p>' : '');
 
       if (mode === 'year') {
+        var zKey = storageKind(currentKind()) + ':' + i;
+        var zSel = state.zmZodiac[zKey];
         html += '<div class="zm-lab">只填出生年（若立春约2月4日前出生，请选上一年）</div>'
-          + '<select class="zm-year" data-slot="' + i + '"><option value="">出生年</option>';
+          + '<div class="zm-year-row"><select class="zm-year" data-slot="' + i + '" aria-label="出生年"><option value="">出生年</option>';
         for (var y = new Date().getFullYear(); y >= 1900; y--) {
           html += '<option value="' + y + '"' + (b.y === y ? ' selected' : '') + '>' + y + ' 年</option>';
         }
-        html += '</select>';
+        html += '</select><span class="zm-year-gz" data-gz="' + i + '">'
+          + (b.y ? yearGzText(b.y) + '<small>立春前出生属上一年</small>' : '') + '</span></div>'
+          + '<div class="zm-zodiac-row"><label class="zm-lab2" for="zmZodiac' + i + '">属相选年</label>'
+          + '<select class="zm-zodiac" id="zmZodiac' + i + '" data-slot="' + i + '" aria-label="按属相选出生年">'
+          + '<option value="">选属相</option>'
+          + ZODIAC.map(function (z, zi) {
+              return '<option value="' + zi + '"' + (zSel === zi ? ' selected' : '') + '>属' + z + '</option>';
+            }).join('')
+          + '</select></div>';
+        if (zSel != null) {
+          html += '<div class="zm-zodiac-years" data-zodiac-years="' + i + '">';
+          for (var zy = 2035; zy >= 1936; zy--) {
+            if (((zy - 4) % 12 + 12) % 12 !== zSel) continue;
+            html += '<button type="button" class="zm-zodiac-year' + (b.y === zy ? ' on' : '')
+              + '" data-slot="' + i + '" data-year="' + zy + '">' + zy + '年·' + yearGzText(zy).replace(/·.*$/, '') + '</button>';
+          }
+          html += '</div>';
+        }
       } else {
         html += '<div class="zm-cal">'
           + '<button type="button" class="' + (cal === 'solar' ? 'on' : '') + '" data-cal="solar" data-slot="' + i + '">公历（新历）</button>'
@@ -512,7 +584,8 @@
           html += '</select>'
             + '<select class="zm-lm" data-slot="' + i + '">' + lunarMonthOptions(b.ly, b.lm, b.lleap) + '</select>'
             + '<select class="zm-ld" data-slot="' + i + '">' + lunarDayOptions(b.ly, b.lm, b.lleap, b.ld) + '</select>'
-            + '</div>';
+            + '</div>'
+            + (b.lleap && b.lm ? '<p class="zm-leap-line"><span class="zm-leap-badge">闰' + LUNAR_MONTH[b.lm - 1] + '月</span> 已选闰月，请核对不是平月生日</p>' : '');
         } else {
           html += '<div class="zm-lab">公历生日（阳历／新历）</div><div class="zm-row">'
             + '<input type="date" class="zm-date" data-slot="' + i + '" min="1900-02-01" max="' + todayStr() + '"'
@@ -539,7 +612,7 @@
 
       html += '<p class="zm-out" data-out="' + i + '"></p>'
         + '<button type="button" class="zm-mode" data-slot="' + i + '" data-mode="' + (mode === 'year' ? 'full' : 'year') + '">'
-        + (mode === 'year' ? '改为填完整生日' : '只知出生年？按年命论')
+        + (mode === 'year' ? '填完整生日' : '只填出生年')
         + '</button></div>';
     }
 
@@ -634,7 +707,8 @@
         var i = +el.dataset.slot;
         var b = state.births[i] || {};
         b.mode = el.dataset.mode;
-        if (b.mode === 'year') { b.m = b.d = null; b.full = false; if (!b.y && b.ly) b.y = b.ly; }
+        b.expanded = b.mode === 'full';
+        if (b.mode === 'year' && !b.y && b.ly) b.y = b.ly; /* 收起不删完整生日，再展开可恢复 */
         if (!b.cal) b.cal = 'solar';
         b.hour = b.hour == null ? -1 : b.hour;
         state.births[i] = b;
@@ -654,6 +728,42 @@
         state.births.splice(i, 1);
         saveBirths();
         buildZmForm(ev);
+        calc();
+      });
+    });
+    /* 属相选年：选属相列年份，点年份填入出生年 */
+    $$('#zmHost .zm-zodiac').forEach(function (el) {
+      el.addEventListener('change', function () {
+        var i = +el.dataset.slot;
+        var k = storageKind(currentKind()) + ':' + i;
+        if (el.value === '') delete state.zmZodiac[k];
+        else state.zmZodiac[k] = +el.value;
+        buildZmForm(E.BY_ID[state.eventId]);
+      });
+    });
+    $$('#zmHost .zm-zodiac-year').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var i = +el.dataset.slot;
+        var b = state.births[i] || {};
+        b.y = +el.dataset.year; b.m = b.d = null; b.full = false;
+        b.mode = 'year'; b.expanded = false;
+        if (!b.cal) b.cal = 'solar';
+        if (b.hour == null) b.hour = -1;
+        state.births[i] = b;
+        saveBirths();
+        buildZmForm(E.BY_ID[state.eventId]);
+        calc();
+      });
+    });
+
+    /* 单人清除：只清这一位，不动其他主命与坐山收藏 */
+    $$('#zmHost .zm-clear-one').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var i = +el.dataset.slot;
+        state.births[i] = {};
+        delete state.zmZodiac[storageKind(currentKind()) + ':' + i];
+        saveBirths();
+        buildZmForm(E.BY_ID[state.eventId]);
         calc();
       });
     });
@@ -697,6 +807,11 @@
       var b = state.births[i];
       var role = el.closest('.zm-card').querySelector('.zm-role').textContent;
       var p = normalizeBirth(b, role);
+      var gzEl = el.closest('.zm-card').querySelector('.zm-year-gz');
+      if (gzEl) {
+        var gy = b && b.mode === 'year' ? b.y : null;
+        gzEl.innerHTML = gy ? yearGzText(gy) + '<small>立春前出生属上一年</small>' : '';
+      }
       if (!p.y) { el.innerHTML = '<span class="mut">未填</span>'; return; }
       var q = Z.buildPillars(p);
       if (!q) { el.innerHTML = '<span class="mut">日期无效，请检查闰月与日数</span>'; return; }
@@ -705,7 +820,9 @@
       if (q.full) {
         var ds = p.y + '-' + pad(p.m) + '-' + pad(p.d);
         var L = C.toLunar(C.jdn(p.y, p.m, p.d));
-        var ls = L ? (L.isLeap ? '闰' : '') + LUNAR_MONTH[L.month - 1] + '月' + C.lunarDayName(L.day) : '';
+        var ls = L ? (L.isLeap
+          ? '<span class="zm-leap-badge">闰' + LUNAR_MONTH[L.month - 1] + '月</span>' + C.lunarDayName(L.day)
+          : LUNAR_MONTH[L.month - 1] + '月' + C.lunarDayName(L.day)) : '';
         dateLine = '<span class="mut">公历 ' + ds + '　农历 ' + ls + '</span>';
         var dw2 = dstWarn(b);
         if (dw2 && !isDeath) dateLine += '<br><span class="mut">⚠ ' + dw2 + '</span>';
@@ -741,6 +858,7 @@
   }
 
   function saveTs() {
+    if (state.noSave) return;
     try { localStorage.setItem(TS_KEY, JSON.stringify({ on: state.tsOn, region: state.region, lon: state.longitude, lateZi: !!state.lateZi })); } catch (e) { }
   }
   function validRegion(r) {
@@ -755,6 +873,52 @@
       state.tsOn = !!o.on && (!!state.region || state.longitude != null);
       state.lateZi = !!o.lateZi;
     } catch (e) { }
+  }
+
+  /* 不保存开关：开启时快照已存资料，本次输入只留内存不写 localStorage；
+     关闭时恢复快照（本次输入清除），关页面亦即清。收藏不在此列。 */
+  function deepCopy(o) { return JSON.parse(JSON.stringify(o == null ? null : o)); }
+  function setNoSave(on) {
+    var tip = $('#noSaveTip');
+    if (on && !state.noSave) {
+      state.noSaveSnapshot = {
+        birthMap: deepCopy(state.birthMap), zsMap: deepCopy(state.zsMap),
+        tsOn: state.tsOn, region: state.region, longitude: state.longitude, lateZi: state.lateZi
+      };
+      state.noSave = true;
+    } else if (!on && state.noSave) {
+      var snap = state.noSaveSnapshot;
+      state.noSave = false;
+      state.noSaveSnapshot = null;
+      if (snap) {
+        state.birthMap = snap.birthMap || blankMap();
+        bindBirthsFor(currentKind());
+        state.zsMap = snap.zsMap || { house: {}, grave: {} };
+        bindZsFor(zsBucket());
+        state.tsOn = snap.tsOn; state.region = snap.region;
+        state.longitude = snap.longitude; state.lateZi = snap.lateZi;
+        $('#tsOn').checked = !!state.tsOn;
+        $('#tsRegion').value = state.region || '';
+        var lz = $('#lateZiOn'); if (lz) lz.checked = !!state.lateZi;
+        syncLonControls();
+        buildZmForm(E.BY_ID[state.eventId]);
+        buildZsForm(E.BY_ID[state.eventId]);
+        calc(); syncHash();
+      }
+    }
+    if (tip) {
+      tip.hidden = !state.noSave;
+      tip.textContent = state.noSave
+        ? '不保存已开启：本次主命、坐山与真太阳时输入只留本页内存，不写本机存储；关闭开关恢复开启前资料，关页面即清。'
+        : '';
+    }
+    document.body.classList.toggle('no-save', !!state.noSave);
+  }
+  function initNoSave() {
+    var el = $('#noSaveOn');
+    if (!el) return;
+    el.checked = !!state.noSave;
+    el.addEventListener('change', function () { setNoSave(this.checked); });
   }
 
   function initTsControls() {
@@ -1699,48 +1863,20 @@
       + ' → ' + info.nextSolarTerm.name + ' ' + info.nextSolarTerm.m + '/' + info.nextSolarTerm.d + '</p>';
     h += '</div>';
 
-    // 时辰（时辰层判定 ZeZhuming.analyzeHours：贵人时/禄时/合日/时冲命；不存在则只用原时家吉凶）
-    var hourLayer = (Z && typeof Z.analyzeHours === 'function')
-      ? Z.analyzeHours(info, state.lastZmList, { shan: state.zuoshan, long: state.lailong }) : null;
+    // 时辰：只用 analyzeHours 一层判定，格面等级/分数与下方按语同源
+    var hourLayer = analyzeHourLayer(info, state.lastZmList);
     h += '<div class="d-sec"><h4>十 二 时 辰</h4><div class="hours">';
-    for (var hz = 0; hz < 12; hz++) {
-      var hr = S.hourLucky(info, hz);
-      var cls = hr.level === '吉' ? 'good' : hr.level === '平' ? 'mid' : 'bad';
-      var hzTag = [], hitMing = false, hitLabel = '冲命';
-      if (r.zm && r.zm.people) {
-        r.zm.people.forEach(function (pp) {
-          var ZZ = pp.pillars.yearZhi;
-          if (C.mod(hz - ZZ, 12) === 6) { hzTag.push('冲' + pp.name + '命'); hitMing = true; }
-          else if (hz !== ZZ && (Z.XING[ZZ] === hz || Z.XING[hz] === ZZ)) { hzTag.push('刑' + pp.name + '命'); }
-          else if (Z.HAI[ZZ] === hz) { hzTag.push('害' + pp.name + '命'); }
-        });
-      }
-      if (state.lailong && Q.GONG_OF && Q.GONG_OF[state.lailong] != null
-          && hz === Q.chongZhi(Q.GONG_OF[state.lailong])) {
-        hzTag.push('冲来龙（' + state.lailong + '龙）');
-      }
-      if (r.zs) {
-        var gong = r.zs.gong;
-        if (hz === Q.chongZhi(gong)) {
-          hzTag.push('冲坐山（' + r.zs.shan + '）');
-          hitMing = true; hitLabel = '冲山';
-        } else if (Q.isXing(hz, gong)) { hzTag.push('刑坐山'); }
-        else if (Q.HAI[hz] === gong) { hzTag.push('害坐山'); }
-      }
-      if (hitMing) cls = 'bad';
-      var hl = hourLayer && hourLayer[hz];
-      var isBest = !!(hl && hl.score >= 70 && !hitMing);
-      if (isBest) cls = 'good best';
-      else if (hl && hl.score < 60 && cls !== 'bad') cls = 'bad';
-      var hzTip = hr.tags.concat(hzTag).concat(hl ? hl.notes : []).join('；') || '无特殊';
-      h += '<button type="button" class="hour ' + cls + (state.drawerHour === hz ? ' sel' : '')
+    hourLayer.forEach(function (hl) {
+      var hz = hl.zhi;
+      var hzTip = hl.notes.join('；') || '无特殊';
+      h += '<button type="button" class="hour ' + hourClass(hl.score) + (state.drawerHour === hz ? ' sel' : '')
         + '" data-hour="' + hz + '" aria-pressed="' + (state.drawerHour === hz)
         + '" title="' + escapeHtml(hzTip + '；点选以此时重算四柱分') + '">'
-        + '<div class="h-zhi">' + C.ZHI[hz] + '时　' + hr.ganzhi + '</div>'
-        + '<div class="h-range">' + ((state.tsOn && state.region) ? clockRangeOfHour(hz) : hr.range) + '</div>'
-        + '<div class="h-level">' + (isBest ? '吉时' : hitMing ? hitLabel : hr.level)
-        + (hl ? ' <span class="h-score">' + hl.score + '分</span>' : '') + '</div></button>';
-    }
+        + '<div class="h-zhi">' + C.ZHI[hz] + '时　' + hl.name + '</div>'
+        + '<div class="h-range">' + ((state.tsOn && (state.region || state.longitude != null)) ? clockRangeOfHour(hz) : hl.range) + '</div>'
+        + '<div class="h-level">' + hourLevel(hl.score)
+        + ' <span class="h-score">' + hl.score + '分</span></div></button>';
+    });
     if (state.drawerHour >= 0) {
       var hzName = C.ZHI[state.drawerHour] + '时';
       h += '</div><div class="four-box"><b>四柱重算 · ' + hzName + '</b>'
@@ -1750,7 +1886,7 @@
         + '　相主 ' + (sc.zmAdj >= 0 ? '+' : '') + (sc.zmAdj || 0) + '</span>'
         + '<span class="micro">补龙、扶山、相主已含时支按四柱判定；再点同一时辰取消。</span></div><div>';
     }
-    if (hourLayer) {
+    if (hourLayer.length) {
       var bestH = hourLayer.filter(function (x) { return x.score >= 70; });
       var avoidH = hourLayer.filter(function (x) { return x.score < 60; });
       h += '</div><div class="hour-notes">'
@@ -1764,9 +1900,9 @@
           }).join('<br>') + '</p>' : '')
         + '</div><div>';
     }
-    h += '</div><p class="micro" style="margin-top:8px">择时以扶助日辰为要：取与日干同类、与日支六合三合、或日干禄马贵人临值之时；大事忌时冲日支（日破），亦忌时冲坐山、冲主命。'
-      + ((state.tsOn && state.region)
-        ? '<br>已按<b>' + escapeHtml(state.region) + '</b>（' + (tsOffset() > 0 ? '+' : '') + tsOffset() + ' 分）校正真太阳时（出生钟点换算另含按出生日期的均时差），格中为当地钟表时间。'
+    h += '</div><p class="micro" style="margin-top:8px">时辰分数与等级只按同一套判定：贵人时、禄时、与日支六合三合为吉，时冲日支、冲坐山、冲来龙、冲主命及天罡为忌。'
+      + ((state.tsOn && (state.region || state.longitude != null))
+        ? '<br>已按<b>' + escapeHtml(state.longitude != null ? ('东经 ' + state.longitude + '°') : state.region) + '</b>（' + (tsOffset() > 0 ? '+' : '') + tsOffset() + ' 分）校正真太阳时（出生钟点换算另含按出生日期的均时差），格中为当地钟表时间。'
         : '')
       + '</p></div>';
 
@@ -2498,7 +2634,7 @@
     var ss = S.evaluate(info);
     var ds = ymd(info), fav = isFav(ds);
     var ev = E.BY_ID[state.eventId];
-    // 宜忌：二十七类逐项评分汇总（不合主命坐山，通例总览）
+    // 宜忌：二十八类逐项评分汇总（不合主命坐山，通例总览）
     var yi = [], ji = [];
     E.EVENTS.forEach(function (e2) {
       try {
@@ -2507,19 +2643,15 @@
         else if (sc.veto.length || sc.grade <= 2) ji.push(e2.name);
       } catch (err) { }
     });
-    var hourLayer = (Z && typeof Z.analyzeHours === 'function') ? Z.analyzeHours(info, [], { shan: state.zuoshan, long: state.lailong }) : null;
-    var hoursHtml = '';
-    for (var hz = 0; hz < 12; hz++) {
-      var hr = S.hourLucky(info, hz);
-      var hl = hourLayer && hourLayer[hz];
-      var cls = hl ? (hl.score >= 70 ? 'good best' : hl.score < 60 ? 'bad' : 'mid')
-        : (hr.level === '吉' ? 'good' : hr.level === '平' ? 'mid' : 'bad');
-      hoursHtml += '<div class="hour ' + cls + '" title="' + escapeHtml(hr.tags.concat(hl ? hl.notes : []).join('；') || '无特殊') + '">'
-        + '<div class="h-zhi">' + C.ZHI[hz] + '时　' + hr.ganzhi + '</div>'
-        + '<div class="h-range">' + hr.range + '</div>'
-        + '<div class="h-level">' + (hl && hl.score >= 70 ? '吉时' : hr.level)
-        + (hl ? ' <span class="h-score">' + hl.score + '分</span>' : '') + '</div></div>';
-    }
+    var hourLayer = analyzeHourLayer(info, []);
+    var hoursHtml = hourLayer.map(function (hl) {
+      return '<div class="hour ' + hourClass(hl.score) + '" title="'
+        + escapeHtml(hl.notes.join('；') || '无特殊') + '">'
+        + '<div class="h-zhi">' + C.ZHI[hl.zhi] + '时　' + hl.name + '</div>'
+        + '<div class="h-range">' + hl.range + '</div>'
+        + '<div class="h-level">' + hourLevel(hl.score)
+        + ' <span class="h-score">' + hl.score + '分</span></div></div>';
+    }).join('');
     host.innerHTML =
       '<div class="today-nav">'
       + '<button type="button" class="btn-cmp" data-td="-1">‹ 前一日</button>'
@@ -2552,7 +2684,7 @@
       + (ss.unlucky.length ? ss.unlucky.map(function (o) { return '<span class="sha-pill b' + o.level + '">' + o.name + '</span>'; }).join('') : '<span class="micro">（无）</span>')
       + '</span></div></div>'
       + '<h4 class="today-h">十 二 时 辰</h4><div class="hours">' + hoursHtml + '</div>'
-      + '<p class="micro">宜忌为二十七类用事通例评分汇总，未合主命、坐山；婚嫁、入宅、安葬等大事请到「择日」页填主命坐山推演。收藏归入当前事项「' + escapeHtml(ev.name) + '」候选日。</p>'
+      + '<p class="micro">宜忌为二十八类用事通例评分汇总，未合主命、坐山；婚嫁、入宅、安葬等大事请到「择日」页填主命坐山推演。收藏归入当前事项「' + escapeHtml(ev.name) + '」候选日。</p>'
       + '</div>';
     host.onclick = function (e) {
       var b = e.target.closest('[data-td]');
@@ -2645,8 +2777,8 @@
     var zsTxt = state.lastZs ? ('坐' + state.lastZs.shan + '向' + state.lastZs.xiang + '，山宫' + state.lastZs.gongName + '，正五行' + state.lastZs.wx) : '未选坐山';
     function dayBlock(r, rank) {
       var info = r.info, sc = r.sc;
-      var hl = (Z && typeof Z.analyzeHours === 'function') ? Z.analyzeHours(info, state.lastZmList, { shan: state.zuoshan, long: state.lailong }) : null;
-      var bestH = hl ? hl.filter(function (x) { return x.score >= 70; }) : [];
+      var hl = analyzeHourLayer(info, state.lastZmList);
+      var bestH = hl.filter(function (x) { return x.score >= 70; });
       return '<section class="day"><h3>' + rank + '　' + info.y + ' 年 ' + info.m + ' 月 ' + info.d + ' 日 星期' + WEEK[info.weekday]
         + '　<span class="score">' + sc.score + ' 分 · ' + sc.label + '</span></h3>'
         + '<p>农历 ' + info.lunar.monthName + info.lunar.dayName + '　' + info.gz.year.name + '年 ' + info.gz.month.name + '月 ' + info.gz.day.name + '日'
@@ -2795,6 +2927,7 @@
     buildZsForm(E.BY_ID[state.eventId]);
     buildDate();
     initTsControls();
+    initNoSave();
 
     $('#nav').addEventListener('click', function (e) {
       var b = e.target.closest('button');
@@ -2900,6 +3033,10 @@
         state.birthMap = blankMap();
         bindBirthsFor(currentKind());
         state.zsMap = { house: {}, grave: {} };
+        if (state.noSave) {
+          state.noSaveSnapshot = { birthMap: blankMap(), zsMap: { house: {}, grave: {} },
+            tsOn: false, region: '', longitude: null, lateZi: false };
+        }
         bindZsFor(zsBucket());
         state.favs = {};
         state.tsOn = false;

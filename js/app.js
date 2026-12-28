@@ -3,7 +3,7 @@
  * ============================================================ */
 (function () {
   'use strict';
-  var APP_VERSION = 'v13 · 2026-12-28'; /* 与 index.html 资源 ?v=13、页脚同步 */
+  var APP_VERSION = 'v13.1 · 2026-12-28'; /* 与 index.html 资源 ?v=131、页脚同步 */
 
   var C = window.ZeCalendar, S = window.ZeShensha, E = window.ZeEvents,
       Z = window.ZeZhuming, Q = window.ZeZuoshan;
@@ -80,8 +80,6 @@
     lastLong: null,
     rangeNotice: '',      // 日期钳制/链接日期异常的可见提示
     todayDate: new Date(today.getTime()), // 今日黄历当前查看日
-    profiles: null,       // 主命档案多套 [{id,name,data}]
-    activeProfile: '',    // 当前档案 id
     scan: null            // 跨年扫描结果 {eventId, rows, done, total}
   };
 
@@ -89,7 +87,7 @@
   var ZS_KEY = 'zeshi.zuoshan.v1';
   var FAV_KEY = 'zeshi.favs.v1';
   var TS_KEY = 'zeshi.tsolar.v1';
-  var PROFILE_KEY = 'zeshi.profiles.v1';
+  var PROFILE_KEY = 'zeshi.profiles.v1'; /* v13 旧档案键，仅作迁移/清除用 */
   var HOUR_LABEL = ['子 23–01', '丑 01–03', '寅 03–05', '卯 05–07', '辰 07–09', '巳 09–11',
     '午 11–13', '未 13–15', '申 15–17', '酉 17–19', '戌 19–21', '亥 21–23'];
 
@@ -194,7 +192,6 @@
       state.birthMap[storageKind(currentKind())] = state.births;
       localStorage.setItem(LS_KEY, JSON.stringify(state.birthMap));
     } catch (e) { }
-    syncProfile();
   }
   function currentKind() {
     var ev = E.BY_ID[state.eventId];
@@ -273,7 +270,6 @@
       };
       localStorage.setItem(ZS_KEY, JSON.stringify(state.zsMap));
     } catch (e) { }
-    syncProfile();
   }
   function bindZsFor(bucket) {
     var o = state.zsMap[bucket] || {};
@@ -728,7 +724,6 @@
 
   function saveTs() {
     try { localStorage.setItem(TS_KEY, JSON.stringify({ on: state.tsOn, region: state.region, lon: state.longitude })); } catch (e) { }
-    syncProfile();
   }
   function validRegion(r) {
     return REGION_TS.some(function (x) { return x[0] === r; });
@@ -2471,7 +2466,7 @@
   }
 
   /* ============================================================
-   * v13：今日黄历 / 主命档案多套 / 择日报告 / 跨年扫描
+   * v13：今日黄历 / 择日报告 / 跨年扫描
    * ============================================================ */
 
   /* ---------- 5) 今日黄历 ---------- */
@@ -2556,15 +2551,10 @@
     });
   }
 
-  /* ---------- 6) 主命档案多套 ---------- */
-  function snapshotData() {
-    return {
-      births: JSON.parse(JSON.stringify(state.birthMap || blankMap())),
-      zuoshan: JSON.parse(JSON.stringify(state.zsMap || { house: {}, grave: {} })),
-      tsolar: { on: state.tsOn, region: state.region, lon: state.longitude }
-    };
-  }
-  function cleanProfileData(o) {
+  /* ---------- 6) 旧主命档案迁移（v13.1 起恢复手动输入） ----------
+     v13 曾有主命档案多套；现已删除。若本机 births 为空而旧档案有数据，
+     把当前档案迁回 births/zuoshan/tsolar 后删旧键，不丢数据。 */
+  function cleanLegacyData(o) {
     if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
     var births = blankMap();
     if (o.births && typeof o.births === 'object') {
@@ -2596,145 +2586,31 @@
     }
     return { births: births, zuoshan: zs, tsolar: ts };
   }
-  function saveProfiles() {
-    try { localStorage.setItem(PROFILE_KEY, JSON.stringify({ active: state.activeProfile, list: state.profiles })); } catch (e) { }
-  }
-  function syncProfile() {
-    if (!state.profiles || !state.activeProfile) return;
-    for (var i = 0; i < state.profiles.length; i++) {
-      if (state.profiles[i].id === state.activeProfile) { state.profiles[i].data = snapshotData(); break; }
-    }
-    saveProfiles();
-  }
-  function applyProfileData(data) {
-    var d = cleanProfileData(data) || { births: blankMap(), zuoshan: { house: {}, grave: {} }, tsolar: { on: false, region: '', lon: null } };
-    state.birthMap = d.births; bindBirthsFor(currentKind());
-    state.zsMap = d.zuoshan; bindZsFor(zsBucket());
-    state.tsOn = d.tsolar.on; state.region = d.tsolar.region; state.longitude = d.tsolar.lon;
+  function migrateLegacyProfiles() {
+    var raw = null;
+    try { raw = localStorage.getItem(PROFILE_KEY); } catch (e) { }
+    if (!raw) return;
     try {
-      localStorage.setItem(LS_KEY, JSON.stringify(state.birthMap));
-      localStorage.setItem(ZS_KEY, JSON.stringify(state.zsMap));
-      localStorage.setItem(TS_KEY, JSON.stringify({ on: state.tsOn, region: state.region, lon: state.longitude }));
-    } catch (e) { }
-    var tsOnEl = $('#tsOn'), tsRg = $('#tsRegion');
-    if (tsOnEl) tsOnEl.checked = state.tsOn;
-    if (tsRg) tsRg.value = state.region || '';
-    if (typeof syncLonControls === 'function') syncLonControls();
-    buildZmForm(E.BY_ID[state.eventId]);
-    buildZsForm(E.BY_ID[state.eventId]);
-    calc();
-  }
-  function initProfiles() {
-    var list = null, active = '';
-    try {
-      var o = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
-      if (o && Array.isArray(o.list)) {
-        list = o.list.filter(function (p) { return p && typeof p.name === 'string' && p.data; })
-          .map(function (p, i) {
-            return { id: String(p.id || ('p' + i)), name: p.name.slice(0, 24), data: cleanProfileData(p.data) };
-          }).filter(function (p) { return !!p.data; }).slice(0, 20);
-        active = String(o.active || '');
-      }
-    } catch (e) { }
-    if (!list || !list.length) {
-      // 旧数据自动成为「默认档案」
-      list = [{ id: 'default', name: '默认档案', data: snapshotData() }];
-      active = 'default';
-    }
-    if (!list.some(function (p) { return p.id === active; })) active = list[0].id;
-    state.profiles = list; state.activeProfile = active;
-    saveProfiles();
-    renderProfileBar();
-  }
-  function renderProfileBar() {
-    var host = $('#profileBar');
-    if (!host || !state.profiles) return;
-    host.innerHTML =
-      '<label for="profileSel">档案</label>'
-      + '<select id="profileSel" aria-label="主命档案">'
-      + state.profiles.map(function (p) {
-          return '<option value="' + escapeHtml(p.id) + '"' + (p.id === state.activeProfile ? ' selected' : '') + '>'
-            + escapeHtml(p.name) + '</option>';
-        }).join('')
-      + '</select>'
-      + '<button type="button" class="pf-btn" data-pf="new">新建</button>'
-      + '<button type="button" class="pf-btn" data-pf="rename">重命名</button>'
-      + '<button type="button" class="pf-btn" data-pf="del">删除</button>'
-      + '<button type="button" class="pf-btn" data-pf="export">导出备份</button>'
-      + '<button type="button" class="pf-btn" data-pf="import">导入</button>'
-      + '<input type="file" id="profileFile" accept="application/json,.json" hidden>';
-    $('#profileSel').addEventListener('change', function () {
-      syncProfile();
-      state.activeProfile = this.value;
-      var p = state.profiles.filter(function (x) { return x.id === state.activeProfile; })[0];
-      saveProfiles();
-      if (p) applyProfileData(p.data);
-      showRangeNotice('已切换到档案「' + (p ? p.name : '') + '」。');
-    });
-    host.onclick = function (e) {
-      var b = e.target.closest('[data-pf]');
-      if (!b) return;
-      var act = b.dataset.pf;
-      var cur = state.profiles.filter(function (x) { return x.id === state.activeProfile; })[0];
-      if (act === 'new') {
-        var name = window.prompt('新档案名称（如：父母家、二套房）', '新档案');
-        if (name == null) return;
-        name = String(name).trim().slice(0, 24) || '新档案';
-        syncProfile();
-        var id = 'p' + Date.now().toString(36);
-        state.profiles.push({ id: id, name: name, data: { births: blankMap(), zuoshan: { house: {}, grave: {} }, tsolar: { on: false, region: '', lon: null } } });
-        state.activeProfile = id;
-        saveProfiles(); renderProfileBar();
-        applyProfileData(state.profiles[state.profiles.length - 1].data);
-        showRangeNotice('已新建档案「' + name + '」，请填主命与坐山。');
-      } else if (act === 'rename' && cur) {
-        var nn = window.prompt('档案名称', cur.name);
-        if (nn == null) return;
-        cur.name = String(nn).trim().slice(0, 24) || cur.name;
-        saveProfiles(); renderProfileBar();
-      } else if (act === 'del' && cur) {
-        if (state.profiles.length <= 1) { showRangeNotice('至少保留一套档案。'); return; }
-        if (!window.confirm('删除档案「' + cur.name + '」？其主命与坐山资料一并删除，不可恢复。')) return;
-        state.profiles = state.profiles.filter(function (x) { return x.id !== cur.id; });
-        state.activeProfile = state.profiles[0].id;
-        saveProfiles(); renderProfileBar();
-        applyProfileData(state.profiles[0].data);
-      } else if (act === 'export') {
-        syncProfile();
-        var payload = { app: 'zeji', kind: 'profiles-backup', version: 1, exportedAt: new Date().toISOString(), active: state.activeProfile, list: state.profiles };
-        downloadBlob(new Blob(['\ufeff' + JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' }),
-          '择吉档案备份-' + todayStr() + '.json');
-      } else if (act === 'import') {
-        var f = $('#profileFile');
-        if (f) f.click();
-      }
-    };
-    var fileInp = $('#profileFile');
-    if (fileInp) fileInp.addEventListener('change', function () {
-      var file = fileInp.files && fileInp.files[0];
-      if (!file) return;
-      var reader = new FileReader();
-      reader.onload = function () {
-        try {
-          var o = JSON.parse(String(reader.result || ''));
-          if (!o || o.app !== 'zeji' || !Array.isArray(o.list) || !o.list.length) throw new Error('bad');
-          var list = o.list.filter(function (p) { return p && typeof p.name === 'string' && p.data; })
-            .map(function (p, i) { return { id: String(p.id || ('imp' + i)), name: p.name.slice(0, 24), data: cleanProfileData(p.data) }; })
-            .filter(function (p) { return !!p.data; }).slice(0, 20);
-          if (!list.length) throw new Error('bad');
-          if (!window.confirm('导入 ' + list.length + ' 套档案并覆盖现有档案？')) return;
-          state.profiles = list;
-          state.activeProfile = list.some(function (p) { return p.id === o.active; }) ? o.active : list[0].id;
-          saveProfiles(); renderProfileBar();
-          applyProfileData(state.profiles.filter(function (p) { return p.id === state.activeProfile; })[0].data);
-          showRangeNotice('档案导入完成，共 ' + list.length + ' 套。');
-        } catch (err) {
-          showRangeNotice('导入失败：不是本站导出的档案备份文件。');
+      var birthsEmpty = true;
+      try {
+        var bo = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+        if (bo) ['work', 'house', 'grave', 'marry'].forEach(function (k) {
+          if (Array.isArray(bo[k]) && bo[k].length) birthsEmpty = false;
+        });
+      } catch (e) { }
+      if (birthsEmpty) {
+        var o = JSON.parse(raw);
+        var list = (o && Array.isArray(o.list)) ? o.list.filter(function (p) { return p && p.data; }) : [];
+        var cur = list.filter(function (p) { return String(p.id) === String(o.active); })[0] || list[0];
+        var d = cur ? cleanLegacyData(cur.data) : null;
+        if (d) {
+          localStorage.setItem(LS_KEY, JSON.stringify(d.births));
+          localStorage.setItem(ZS_KEY, JSON.stringify(d.zuoshan));
+          localStorage.setItem(TS_KEY, JSON.stringify(d.tsolar));
         }
-        fileInp.value = '';
-      };
-      reader.readAsText(file);
-    });
+      }
+    } catch (e) { }
+    try { localStorage.removeItem(PROFILE_KEY); } catch (e) { }
   }
 
   /* ---------- 7) 择日报告（新窗口打印/PDF） ---------- */
@@ -2887,13 +2763,13 @@
   }
 
   function init() {
+    migrateLegacyProfiles();
     state.birthMap = loadBirths();
     bindBirthsFor(currentKind());
     state.zsMap = loadZs();
     bindZsFor(zsBucket());
     state.favs = loadFavs();
     loadTs();
-    initProfiles();
     buildEvents();
     buildZmForm(E.BY_ID[state.eventId]);
     buildZsForm(E.BY_ID[state.eventId]);
@@ -2990,9 +2866,6 @@
         state.zsMap = { house: {}, grave: {} };
         bindZsFor(zsBucket());
         state.favs = {};
-        state.profiles = [{ id: 'default', name: '默认档案', data: { births: blankMap(), zuoshan: { house: {}, grave: {} }, tsolar: { on: false, region: '', lon: null } } }];
-        state.activeProfile = 'default';
-        saveProfiles(); renderProfileBar();
         state.tsOn = false;
         state.region = '';
         state.longitude = null;

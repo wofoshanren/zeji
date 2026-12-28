@@ -1,7 +1,7 @@
 {
   "name": "择吉一本通 · 正五行择日推演",
   "short_name": "择吉一本通",
-  "description": "依《择吉一本通》正五行择日：补龙、扶山、相主。资料只存本机，无访问统计。",
+  "description": "依《择吉一本通》正五行择日：补龙、扶山、相主，27 类用事。资料只存本机，无访问统计。",
   "lang": "zh-CN",
   "start_url": "./index.html",
   "scope": "./",
@@ -9,6 +9,29 @@
   "background_color": "#f7f1e3",
   "theme_color": "#8c2b22",
   "icons": [
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
   ]
 }

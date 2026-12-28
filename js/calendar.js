@@ -199,12 +199,56 @@
     return -20 + 32 * u * u;
   }
 
-  /* 均时差（分钟，视太阳时 - 平太阳时），Spencer/NOAA 式，误差约 <1 分钟。
-     供 app 真太阳时：真太阳时 = 北京时间 + 经度修正 + equationOfTime。 */
+  /* 均时差（分钟，视太阳时 - 平太阳时），v14 改由太阳视黄经与平黄经
+     之差计算（取代 Spencer 近似式，误差由近 1 分钟降至秒级）：
+       EoT = 4 分钟/度 × (平太阳黄经 L0 - 太阳视赤经 α)
+     其中 α 由视黄经 λ（VSOP87 sunLongitude，含章动光行差）经真黄赤
+     交角 ε 投影到赤道：α = atan2(cos ε · sin λ, cos λ)。只取 L0 - λ
+     会漏掉黄赤交角分量（振幅约 9.9 分钟），故须投影。
+     L0、ε 用 Meeus 低精度式（精度远超所需）；取当日北京时间正午
+     （04:00 UT）瞬时值。供 app 真太阳时：
+     真太阳时 = 北京时间 + 经度修正 + equationOfTime。 */
   function equationOfTime(y, m, d) {
-    var n = jdn(y, m, d) - jdn(y, 1, 1) + 1;            // 年内日序
-    var B = 2 * Math.PI * (n - 81) / 364;
-    return 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+    var jdTT = jdn(y, m, d) - 1 / 3 + deltaT(y) / 86400;  // 北京正午
+    var T = (jdTT - 2451545.0) / 36525;
+    var L0 = 280.46646 + 36000.76983 * T + 0.0003032 * T * T;   // 平黄经
+    var lam = sunLongitude(jdTT) * Math.PI / 180;                // 视黄经
+    var om = (125.04452 - 1934.136261 * T) * Math.PI / 180;
+    var Ls = (280.4665 + 36000.7698 * T) * Math.PI / 180;
+    var Lm = (218.3165 + 481267.8813 * T) * Math.PI / 180;
+    var eps = (23 + 26 / 60 + 21.448 / 3600
+      - (46.8150 * T + 0.00059 * T * T - 0.001813 * T * T * T) / 3600
+      + (9.20 * Math.cos(om) + 0.57 * Math.cos(2 * Ls)
+        + 0.10 * Math.cos(2 * Lm) - 0.09 * Math.cos(2 * om)) / 3600)
+      * Math.PI / 180;                                          // 真黄赤交角
+    var alpha = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam))
+      * 180 / Math.PI;                                           // 视赤经
+    var diff = mod(L0 - alpha + 180, 360) - 180;
+    return 4 * diff;
+  }
+
+  /* 中国大陆夏令时确切区间（1986-1991，v14）：起日凌晨 2 时（北京
+     标准时）拨快至 3 时，止日凌晨 2 时（夏令时）拨回 1 时。日期依
+     IANA tz database（Asia/Shanghai）核定；注意 1988 年起日为 4 月
+     17 日，网传 4 月 10 日系误。区间内钟表时间比北京时间快 1 小时，
+     排柱/真太阳时换算前须先减 1 小时。非实行年份返回 null。
+     供 app/zhuming 判定出生钟点是否落在夏令时内。 */
+  var DST_RANGES = {
+    1986: [5, 4, 9, 14], 1987: [4, 12, 9, 13], 1988: [4, 17, 9, 11],
+    1989: [4, 16, 9, 17], 1990: [4, 15, 9, 16], 1991: [4, 14, 9, 15]
+  };
+  function dstRange(year) {
+    var r = DST_RANGES[year];
+    if (!r) return null;
+    function iso(m, d) {
+      return year + '-' + (m < 10 ? '0' : '') + m + '-' + (d < 10 ? '0' : '') + d;
+    }
+    return {
+      year: year,
+      startMonth: r[0], startDay: r[1], endMonth: r[2], endDay: r[3],
+      start: iso(r[0], r[1]), end: iso(r[2], r[3]),
+      startHour: 2, endHour: 2   // 起：标准时 2 时拨至 3 时；止：夏令时 2 时拨回 1 时
+    };
   }
 
   function solveTerm(targetLong, guessJDN) {
@@ -470,7 +514,8 @@
     jdn: jdn, fromJDN: fromJDN, toLunar: toLunar, fromLunar: fromLunar,
     leapMonth: leapMonth, monthDays: monthDays, leapDays: leapDays,
     termsOfYear: termsOfYear, termMoment: termMoment, deltaT: deltaT,
-    equationOfTime: equationOfTime, sunLongitude: sunLongitude, dayGanZhi: dayGanZhi,
+    equationOfTime: equationOfTime, dstRange: dstRange,
+    sunLongitude: sunLongitude, dayGanZhi: dayGanZhi,
     yearGanZhi: yearGanZhi, monthGanZhi: monthGanZhi, hourGanZhi: hourGanZhi,
     jianchu: jianchu, huanghei: huanghei, xunKong: xunKong, chongSha: chongSha,
     wxState: wxState, dayInfo: dayInfo, mod: mod, lunarDayName: lunarDayName

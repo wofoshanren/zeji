@@ -25,19 +25,19 @@
       yi: merge(COMMON_YI, ['生气', '天富', '极富', '天财', '八宅天财', '月财', '母仓', '五富', '驿马', '金堂', '圣心', '益后', '阳德', '阴德', '岁禄', '进禄', '进贵']),
       ji: merge(COMMON_JI, ['流财煞', '大耗', '小耗', '四耗', '四废', '四穷', '月劫煞', '月煞', '月灾煞', '五鬼', '大流财', '小流财', '天贼', '地贼', '真灭没', '月建']),
       jcYi: ['成', '开', '满'], jcJi: ['破', '闭', '平', '收'],
-      veto: ['月破', '岁破', '四离', '四绝', '月厌', '受死', '流财煞', '大耗', '四废', '四穷'],
+      veto: ['月破', '岁破', '四离', '四绝', '月厌', '流财煞', '大耗', '四废', '四穷'],
       tip: '择天恩、月恩、月财、母仓、生气、天富、极富、天财、五富、天德、月德、天乙贵人等日为吉；以老板年命天财星择日为妙。书又云开业忌「十二建星平收破闭日」，且忌大耗、小耗、岁破、四穷、四离四绝。'
     },
     {
       id: 'qiucai', name: '出行求财', cat: '事业', glyph: '行',
       desc: '远行、出差、谈生意、讨债、赴外地办事。',
       yi: merge(COMMON_YI, ['驿马', '天马', '五富', '天财', '月财', '进禄', '解神']),
-      ji: merge(COMMON_JI, ['往亡', '流财煞', '大耗', '真灭没', '天兵', '四穷', '旬空', '五离', '归忌']),
+      ji: merge(COMMON_JI, ['往亡', '流财煞', '大耗', '真灭没', '天兵', '四穷', '旬空', '归忌']), // 出行不在五离忌列（协纪卷十）,
       jcYi: ['满', '成', '开'], jcJi: ['破', '收', '闭'],
       veto: ['月破', '岁破', '往亡', '四离', '四绝'],
       badGan: ['戊', '己'],
       badLunarDay: [15],
-      tip: '宜天德、月德、天德合、月德合、天恩、月恩及建除之满、成、开日；忌咸池、空亡、三煞、月刑、月害、月厌、五离（会亲友）、归忌、四穷及破收闭日，并忌每月十五与戊己日。'
+      tip: '宜天德、月德、天德合、月德合、天恩、月恩及建除之满、成、开日；忌咸池、空亡、三煞、月刑、月害、月厌、归忌、四穷及破收闭日，并忌每月十五与戊己日。'
     },
     {
       id: 'gouche', name: '购车提车', cat: '事业', glyph: '车',
@@ -45,7 +45,7 @@
       yi: merge(COMMON_YI, ['驿马', '天马', '五富', '金堂', '五合']),
       ji: merge(COMMON_JI, ['受死', '丧车', '五不归']),
       jcYi: ['开', '除', '定', '执', '成'], jcJi: ['破'],
-      veto: ['月破', '岁破', '受死', '丧车', '五不归'],
+      veto: ['月破', '岁破', '丧车'], // 五不归、受死降 lv2 不否决（v14）
       special: ['sangche', 'wugui'],
       tip: '书云提车「不能用车主的生日提车」，以车主年命为核心；宜天月二德（合）、六合、三合、五合、五富及建除之开、除、定、执、成日。忌丧车日、五不归日、岁破、月破、受死，及冲车主年命、车主三煞、天罡四煞。'
     },
@@ -63,10 +63,10 @@
       desc: '签约、立合同、买卖成交、大宗交易。',
       yi: merge(COMMON_YI, ['五富', '天财', '月财', '金堂', '阳德', '母仓', '进禄', '五合']),
       ji: merge(COMMON_JI, ['大耗', '小耗', '四耗', '流财煞', '天牢', '朱雀', '四废', '四穷', '五离']),
-      jcYi: ['执', '成', '收'], jcJi: ['平', '破', '危'],
+      jcYi: ['执', '成', '满'], jcJi: ['平', '破', '危', '收'], // 协纪卷十一立券：满日所宜、收日所忌
       veto: ['月破', '岁破', '大耗', '四耗', '流财煞', '四废', '四穷'],
       badGan: ['戊', '己'],
-      tip: '书云立券交易宜天愿、三合、六合、五富、五合日，及建除之执、成、收日；忌日破、三煞、月刑、月害、月厌、四废、四穷、戊己日及建除之平、破、危日。'
+      tip: '书云立券交易宜天愿、三合、六合、五富、五合日，及建除之执、成、满日；忌日破、三煞、月刑、月害、月厌、四废、四穷、戊己日及建除之平、破、危、收日（协纪卷十一）。'
     },
 
     /* ---------------- 婚育家庭 ---------------- */
@@ -74,10 +74,10 @@
       id: 'jiaqu', name: '嫁娶', cat: '婚育', glyph: '嫁',
       desc: '结婚、迎娶、办喜宴。以女命为主择月，再以男命配日。',
       yi: merge(COMMON_YI, ['天愿', '益后', '阳德', '阴德', '金堂', '圣心', '五富', '进贵']),
-      ji: merge(COMMON_JI, ['八专', '五离', '月厌', '往亡', '受死', '红沙', '月建', '真灭没', '四废', '四穷', '四忌']), // 归忌协纪明言不忌嫁娶；厌对、亥日见 extraBad
+      ji: merge(COMMON_JI, ['八专', '月厌', '往亡', '受死', '红沙', '月建', '真灭没', '四废', '四穷', '四忌']), // 协纪卷十：嫁娶不忌五离, // 归忌协纪明言不忌嫁娶；厌对、亥日见 extraBad
       jcYi: ['定', '成', '开', '满'], jcJi: ['破', '闭', '平', '收'],
-      veto: ['月破', '岁破', '月厌', '受死', '八专', '四离', '四绝', '四废', '四穷'],
-      tip: '嫁娶先依女命定利月，次用男命配日；忌月厌、厌对、亥日、往亡、受死、八专、五离、红沙、四废、四穷、四忌、四离四绝（协纪卷十一嫁娶条；归忌不忌嫁娶，杨公忌辨讹已驳只提示）。书又云「男命天干忌与嫁日正冲妻星和正冲天官」「嫁娶日大忌与夫星天嗣相冲」——男命正冲妻星、正冲天官，女命正冲夫星、冲天嗣（偏冲惟寅申巳亥可权用）已按表格判入一票否决。'
+      veto: ['月破', '岁破', '月厌', '八专', '四离', '四绝', '四废', '四穷', '四忌'],
+      tip: '嫁娶先依女命定利月，次用男命配日；忌月厌、厌对、亥日、往亡、受死、八专、红沙（五离协纪卷十明言嫁娶不忌）、四废、四穷、四忌、四离四绝（协纪卷十一嫁娶条；归忌不忌嫁娶，杨公忌辨讹已驳只提示）。书又云「男命天干忌与嫁日正冲妻星和正冲天官」「嫁娶日大忌与夫星天嗣相冲」——男命正冲妻星、正冲天官，女命正冲夫星、冲天嗣（偏冲惟寅申巳亥可权用）已按表格判入一票否决。'
     },
     {
       id: 'dinghun', name: '订婚', cat: '婚育', glyph: '聘',
@@ -85,7 +85,7 @@
       yi: merge(COMMON_YI, ['天愿', '益后', '阳德', '阴德', '五富', '五合']),
       ji: merge(COMMON_JI, ['八专', '五离', '月厌', '月建', '四废', '四穷', '四忌']),
       jcYi: ['定', '成', '开'], jcJi: ['满', '平', '收', '闭'],
-      veto: ['月破', '岁破', '月厌', '八专', '四废', '四穷'],
+      veto: ['月破', '岁破', '月厌', '八专', '四废', '四穷', '四忌'],
       tip: '订婚取天愿、益后、阴阳德及定、成、开日；忌三煞、月破、月建、月刑、月厌、四废、四穷、八专，及建除之满、平、收、闭日。'
     },
     {
@@ -93,10 +93,10 @@
       desc: '新婚安床、移居安床、求子安床。',
       yi: merge(COMMON_YI, ['母仓', '益后', '金堂', '圣心', '五富', '阳德', '阴德', '解神', '续世', '要安']),
       ji: merge(COMMON_JI, ['受死', '天瘟', '月厌', '天贼', '旬空']),
-      jcYi: ['成', '开'], jcJi: ['平', '破', '闭'], // 原书 p.49 安床建除宜忌
-      veto: ['月破', '岁破', '受死', '四离', '四绝'],
+      jcYi: ['危', '成', '开'], jcJi: ['平', '破', '闭'], // 协纪卷十一安床宜危日；申日忌见 extraBad
+      veto: ['月破', '岁破', '四离', '四绝'],
       special: ['huoxing'],
-      tip: '安床总则：有气乾坤益后宜，禄马贵人推拱护；忌月破、火星、受死、四离四绝、四废；宜建除之成、开日，忌平、破、闭日（原书 p.49）；安床之日不可与嫁娶之日逢冲。书云安床「法当以男命生年为主，兼合女命生年」，故不以嫁娶女命利月（妨翁姑妨夫等）论。'
+      tip: '安床总则：有气乾坤益后宜，禄马贵人推拱护；忌月破、火星、受死、四离四绝、四废；宜建除之危、成、开日（协纪卷十一宜危日），忌平、破、闭日及申日；安床之日不可与嫁娶之日逢冲。书云安床「法当以男命生年为主，兼合女命生年」，故不以嫁娶女命利月（妨翁姑妨夫等）论。'
     },
     {
       id: 'manzui', name: '小孩满月', cat: '婚育', glyph: '满',
@@ -104,7 +104,7 @@
       yi: merge(COMMON_YI, ['益后', '圣心', '母仓']),
       ji: merge(COMMON_JI, ['受死', '天瘟', '月厌']),
       jcYi: ['成', '开', '定'], jcJi: ['破', '闭'],
-      veto: ['月破', '岁破', '受死', '天瘟'],
+      veto: ['月破', '岁破', '天瘟'],
       tip: '取成、开、定日，配益后、圣心；忌受死、天瘟、月破。'
     },
     {
@@ -121,17 +121,17 @@
       yi: merge(COMMON_YI, ['益后', '圣心', '阳德', '金堂']),
       ji: merge(COMMON_JI, ['受死', '月厌', '月忌']),
       jcYi: ['成', '开'], jcJi: ['破', '平', '收', '闭'], // 原书 p.60 升学宴建除宜忌；月忌《历例》注宴会
-      veto: ['月破', '岁破', '受死'],
+      veto: ['月破', '岁破'],
       tip: '宴客取成、开日，配益后、圣心、阳德；忌破、平、收、闭日（原书 p.60）及受死。'
     },
     {
       id: 'ruxue', name: '入学拜师', cat: '婚育', glyph: '学',
       desc: '入学、拜师、开学、考试报名。',
       yi: merge(COMMON_YI, ['益后', '圣心', '阳德', '解神', '续世', '要安']),
-      ji: merge(COMMON_JI, ['受死', '月厌', '天牢']),
-      jcYi: ['成', '开'], jcJi: ['破', '平', '收', '闭'],
-      veto: ['月破', '岁破', '受死'],
-      tip: '书云入学拜师宜成日、开日；忌破日、平日、收日、闭日（赤口系小六壬，协纪辨讹已删），配益后、圣心、阳德。'
+      ji: [], // 协纪卷十一入学：宜成日、开日，忌无
+      jcYi: ['成', '开'], jcJi: [],
+      veto: [],
+      tip: '协纪卷十一入学拜师：宜成日、开日，忌无（月破四离四绝亦不忌，卷十）；配益后、圣心、阳德。'
     },
 
     /* ---------------- 宅舍营造 ---------------- */
@@ -142,7 +142,7 @@
       ji: merge(COMMON_JI, ['天贼', '地贼', '受死', '往亡', '归忌', '天瘟', '朱雀', '天牢',
         '大耗', '小耗', '四耗', '五鬼', '大流财', '小流财', '天火', '地火', '月建']),
       jcYi: ['除', '危', '定', '执', '成', '开'], jcJi: ['破', '闭', '平', '收'],
-      veto: ['月破', '岁破', '四离', '四绝', '受死', '天贼', '地贼', '月厌'],
+      veto: ['月破', '岁破', '四离', '四绝', '天贼', '地贼', '月厌'],
       special: ['jiuchou'],
       tip: '入宅总则：新屋入宅与造同，最要窍马大利方；月破大退及归忌，横天朱雀往亡空。忌天贼、地贼、受死、天瘟、五鬼、大流财、小流财、天火、地火等日。'
     },
@@ -191,7 +191,7 @@
       yi: COMMON_YI.slice(),
       ji: merge(COMMON_JI, ['天瘟', '受死', '真灭没', '天火', '地火', '月厌', '月害']),
       jcYi: ['满', '成', '开'], jcJi: ['破', '闭', '平'],
-      veto: ['月破', '岁破', '受死'],
+      veto: ['月破', '岁破'],
       badGZ: ['庚寅', '丙寅', '己巳', '庚午', '丁巳'],
       goodLunar: 'menGuang',
       tip: '书云安门「择日首选门光星吉日」，门光星日固定（大月十五日、小月十四日，见下方宜忌）；忌庚寅日（中门大夫忌日），塞门忌丙寅、己巳、庚午、丁巳四日；又忌月火、天瘟、天火、月破、四绝四离、受死、灭没，及春不作东门、夏不作南门、秋不作西门、冬不作北门。'
@@ -214,7 +214,7 @@
       yi: COMMON_YI.slice(),
       ji: merge(COMMON_JI, ['天贼', '受死', '往亡', '归忌']),
       jcYi: ['开', '成', '定'], jcJi: ['破', '闭', '平'],
-      veto: ['月破', '岁破', '四离', '四绝', '受死'],
+      veto: ['月破', '岁破', '四离', '四绝'],
       tip: '书云避宅出火宜天月二德（合）及黄道诸吉日；拆旧另忌天贼、受死、正四废。'
     },
     {
@@ -234,7 +234,7 @@
       yi: merge(COMMON_YI, ['六合', '鸣吠']),
       ji: merge(COMMON_JI, ['月建', '土符', '归忌', '真灭没', '四废', '四穷', '四忌', '月煞', '月劫煞', '月灾煞', '地囊']),
       jcYi: ['除', '定', '执', '成', '闭'], jcJi: ['平', '收', '破', '建', '开', '满'],
-      veto: ['月破', '岁破', '四离', '四绝', '月建', '受死', '四废', '四穷'], // 重日、三丧日由 extraBad 以 level 3 入否决；复日 lv2 不否决
+      veto: ['月破', '岁破', '四离', '四绝', '月建', '四废', '四穷', '四忌'], // 重日、三丧日由 extraBad 以 level 3 入否决；复日 lv2 不否决
       tip: '安葬忌月建、月破、土府、平日、收日、劫煞、灾煞、月煞、月刑、月厌、土符、四废、四穷、四忌（协纪卷五春甲子夏丙子秋庚子冬壬子）、地囊、复日、重日；书又云「十二建除的：建满收开破，埋葬不可用」。重日、三丧日为大忌；复日协纪按语谓忌不可从，降中煞，鸣吠遇复日才加重。',
       extra: 'anzang'
     },
@@ -263,11 +263,21 @@
       id: 'qifu', name: '求福祈福', cat: '祈福', glyph: '福',
       desc: '祈福、还愿、开光、谢土、祭祀。',
       yi: merge(COMMON_YI, ['母仓', '圣心', '益后', '金堂', '天愿', '进贵']),
-      ji: merge(COMMON_JI, ['五鬼', '受死', '月忌']),
-      jcYi: ['除', '成', '开'], jcJi: ['破', '闭'],
-      veto: ['月破', '岁破', '受死'],
+      ji: merge(COMMON_JI, ['五鬼', '受死', '月忌', '月建', '四废']),
+      jcYi: ['除', '成', '开'], jcJi: ['破', '闭', '平', '收'],
+      veto: ['月破', '岁破'],
       special: ['tiangou'],
-      tip: '祈福取天德、月德、天赦、天愿、月恩、天恩、母仓、圣心、益后，及建除之除、成、开日；忌天狗寅日、五鬼、受死、破日。'
+      tip: '祈福取天德、月德、天赦、天愿、月恩、天恩、母仓、圣心、益后，及建除之除、成、开日；忌月建、四废、平日、收日、三煞、天狗寅日、五鬼、受死、破日（协纪卷十一祈福条，与祭祀分看）。'
+    },
+    {
+      id: 'jisi', name: '祭祀', cat: '祈福', glyph: '祭',
+      desc: '祭祖、祭神、祀灶、谢土祭仪。与祈福分看。',
+      yi: merge(COMMON_YI, ['母仓', '圣心', '益后', '天愿']),
+      ji: [], // 协纪卷十一祭祀唯忌天狗寅日；卷十祭祀不忌月破四离四绝
+      jcYi: ['除', '成', '开'], jcJi: [],
+      veto: [],
+      special: ['tiangou'],
+      tip: '协纪卷十一祭祀唯忌天狗寅日，卷十明言祭祀不忌月破、四离、四绝；取天德、月德、天赦、天愿及除、成、开日。'
     },
     {
       id: 'qiuyi', name: '求医问诊', cat: '祈福', glyph: '医',
@@ -275,7 +285,7 @@
       yi: merge(COMMON_YI, ['解神', '圣心', '月空', '天医', '生气']),
       ji: merge(COMMON_JI, ['受死', '天瘟', '月忌']),
       jcYi: ['除', '开'], jcJi: ['破', '闭'],
-      veto: ['月破', '岁破', '受死', '天瘟'],
+      veto: ['岁破', '天瘟'], // 卷十求医不忌月破四离四绝
       tip: '书云求医宜天医日、生气日、日解神、太阳日、太阴日等吉日；忌月破、冲太岁、三煞日、四废、相冲相刑之日。以病人八字喜用为太极点。'
     },
     {
@@ -294,7 +304,7 @@
     { name: '婚育', ids: ['jiaqu', 'dinghun', 'anchuang', 'manzui', 'chusheng', 'shengxue', 'ruxue'] },
     { name: '宅舍', ids: ['ruzai', 'shuzhao', 'dongtu', 'xiuzao', 'chufang', 'anmen', 'anzao', 'chuhuo', 'fangshui'] },
     { name: '阴宅', ids: ['anzang', 'potu', 'qizang'] },
-    { name: '祈福', ids: ['qifu', 'qiuyi', 'manyue'] }
+    { name: '祈福', ids: ['qifu', 'jisi', 'qiuyi', 'manyue'] }
   ];
 
   /* ---------- 主命要求（依《择吉一本通》各章） ----------
@@ -339,6 +349,7 @@
                  why: '破土为安葬之前行，相主同安葬，仍以化命为主、祭主为次；若去世逾百日或启攒，书改用仙命。' },
 
     qizang:    { n: 2, roles: ['仙命（亡人出生年）', '祭主'], need: true, kind: 'grave', why: '书云逾百日或启攒以仙命为太极点，祭主次之' },
+    jisi:      { n: 1, roles: ['福主'], need: false, kind: 'work',  why: '祭祀以福主年命参看，协纪唯忌天狗寅日' },
     qifu:      { n: 1, roles: ['福主'], need: true,  kind: 'work',  why: '书云「其他日子与福主相合、福主贵人禄马日」' },
     qiuyi:     { n: 1, roles: ['病人'], need: true,  kind: 'work',  why: '求医以病人本命相主，忌冲命、克命' },
     manyue:    { n: 1, roles: ['事主'], need: false, kind: 'work',  why: '通用吉日，不专主一人' }
@@ -355,7 +366,7 @@
     ruzai: 'feng', shuzhao: 'feng', dongtu: 'feng', xiuzao: 'feng',
     anmen: 'feng', anzao: 'feng', chufang: 'feng', chuhuo: 'half', fangshui: 'feng',
     anzang: 'feng', potu: 'feng', qizang: 'feng',
-    qifu: 'folk', qiuyi: 'folk', manyue: 'folk'
+    qifu: 'folk', jisi: 'folk', qiuyi: 'folk', manyue: 'folk'
   };
   var SCENES = {
     kaiye: ['routine', 'first', 'found'],
@@ -427,7 +438,7 @@
     29: [1, 2, 6, 7, 11, 12, 13, 17, 18, 19, 23, 24, 28, 29]
   };
 
-  /* 每月吉日表（原书各章，正月→十二月，农历月判读——月界原书未明，UNKNOWN，暂按农历月；
+  /* 每月吉日表（原书各章，正月→十二月，按节气月/月建判读——原书 p.155「月以交节为界」，v14 改；
      开业p14 求福p22 出行p23 上官p25 入学p26 立券p27 订婚p47 安床p54 竖造p67 动土p69 出火p70
      放水p71 安门p76 安灶p84 修造厨房p86 安葬p95 破土p96；安床二月首字、五六月末字原书不清/误印已剔除） */
   var MONTH_GOOD = {
@@ -583,17 +594,16 @@
     if (DAJI[ev.id] && DAJI[ev.id].indexOf(gzNow) >= 0) {
       out.push({ name: '大吉日', w: 8, desc: '原书大吉日框所列之日；表注须避开与命主不利之日。' });
     }
-    if (info.lunar && !info.lunar.isLeap) {
-      var mg = MONTH_GOOD[ev.id];
-      if (mg && mg[info.lunar.month - 1] && mg[info.lunar.month - 1].indexOf(gzNow) >= 0) {
-        out.push({ name: '每月吉日', w: 6, desc: '原书每月吉日表（农历' + info.lunar.month + '月）所列；吉日只作参考，须避开对命主不利之日。' });
-      }
-      if (ev.id === 'jiaqu') {
-        if (MONTH_GOOD.jiaqu_dali[info.lunar.month - 1].indexOf(gzNow) >= 0)
-          out.push({ name: '嫁娶大利日', w: 7, desc: '原书 p.45-46 每月嫁娶大利日表所列。' });
-        else if (MONTH_GOOD.jiaqu_xiaoli[info.lunar.month - 1].indexOf(gzNow) >= 0)
-          out.push({ name: '嫁娶小利日', w: 4, desc: '原书 p.46 每月嫁娶小利日表所列。' });
-      }
+    var mCol = C.mod(info.monthZhi - 2, 12); // 节气月：寅月=正月（月建），闰月不另判
+    var mg = MONTH_GOOD[ev.id];
+    if (mg && mg[mCol] && mg[mCol].indexOf(gzNow) >= 0) {
+      out.push({ name: '每月吉日', w: 6, desc: '原书每月吉日表（' + C.ZHI[info.monthZhi] + '月，月以交节为界）所列；吉日只作参考，须避开对命主不利之日。' });
+    }
+    if (ev.id === 'jiaqu') {
+      if (MONTH_GOOD.jiaqu_dali[mCol].indexOf(gzNow) >= 0)
+        out.push({ name: '嫁娶大利日', w: 7, desc: '原书 p.45-46 每月嫁娶大利日表所列（按节气月）。' });
+      else if (MONTH_GOOD.jiaqu_xiaoli[mCol].indexOf(gzNow) >= 0)
+        out.push({ name: '嫁娶小利日', w: 4, desc: '原书 p.46 每月嫁娶小利日表所列（按节气月）。' });
     }
 
     // 周堂吉位（嫁娶/白虎 p.43-44、纳婿 p.45 须 marryMode=naxu、安床 p.55、起灶/作灶 p.82-83）
@@ -613,6 +623,13 @@
     }
     return out;
   }
+
+  /* 德赦抵消（协纪卷十）：德集合含天德合、月德合、天愿、六合、三合；
+     犹忌者遇德仍忌不减，可解者遇德全免，其余中煞减半。 */
+  var DE_SET = ['天德', '月德', '天赦', '天德合', '月德合', '天愿', '六合', '三合'];
+  var YOUJI = ['归忌', '土符', '四忌', '四穷', '月破', '岁破', '四离', '四绝', '四废',
+    '八专', '月厌', '往亡', '受死', '红沙', '天贼', '地贼', '大耗', '天瘟', '五鬼'];
+  var KEJIE = ['小耗', '五离', '月刑', '月害', '月忌', '旬空']; // 厌对/复日/重日在 extraBad 源头德解
 
   function extraBad(ev, info, ss, opts) {
     opts = opts || {};
@@ -666,7 +683,7 @@
         out.push({ name: '正绝烟日', level: 3, desc: '书云安灶忌正绝烟日（正五九月丁卯、二六十月甲子、三七十一月癸酉、四八十二月庚午）。' });
       }
       if (FJ[mIdx].indexOf(ZHI[dz]) >= 0) {
-        out.push({ name: '副绝烟日', level: 3, desc: '书云安灶忌副绝烟日（正七月辰戌、二八月巳亥、三九月子午、四十月丑未、五十一月寅申、六十二月卯酉）。' });
+        out.push({ name: '副绝烟日', level: 2, desc: '书云安灶忌副绝烟日（正七月辰戌、二八月巳亥、三九月子午、四十月丑未、五十一月寅申、六十二月卯酉）。' });
       }
     }
 
@@ -715,25 +732,26 @@
 
     // 天狗寅日（求福，书 22 页「忌天狗寅日」）
     if (special.indexOf('tiangou') >= 0 && dz === 2) {
-      out.push({ name: '天狗日', level: 1, desc: '书云求福忌天狗寅日。' });
+      out.push({ name: '天狗日', level: 1, desc: '协纪卷十一祭祀唯忌天狗寅日，祈福亦忌。' });
     }
 
     // 嫁娶补协纪卷十一所忌：厌对（月厌所冲之支）、亥日
     if (ev.id === 'jiaqu') {
       var colJ = C.mod(info.monthZhi - 2, 12);
       var yanDui = C.mod(C.mod(10 - colJ, 12) + 6, 12); // 月厌正月戌逆行，厌对为其冲支
-      if (dz === yanDui) out.push({ name: '厌对', level: 2, desc: '月厌所冲之日，协纪卷十一嫁娶忌厌对。' });
+      if (dz === yanDui && !(ss && DE_SET.some(function (n) { return ss.lucky.some(function (x) { return x.name === n; }); }))) out.push({ name: '厌对', level: 2, desc: '月厌所冲之日，协纪卷十一嫁娶忌厌对（德赦六合可解，今无）。' });
       if (dz === 11) out.push({ name: '亥日', level: 2, desc: '协纪卷十一嫁娶忌亥日。' });
     }
 
-    // 周堂凶位：嫁娶值夫妇切不可用 lv3（p.30/43 周堂杀），白虎值凶可祭解 lv1（p.44），
+    // 周堂凶位：嫁娶值夫妇原书 lv3，协纪卷三十五按语谓周堂勿拘忌，v14 降 lv2，白虎值凶可祭解 lv1（p.44），
     // 纳婿 p.45、安床 p.55、起灶/作灶 p.82-83 值凶 lv2
     if (ev.id === 'jiaqu') {
-      var zb1 = ztBad('jiaqu', info, 3, '；值夫妇日切不可用（周堂杀）'); if (zb1) out.push(zb1);
+      var zb1 = ztBad('jiaqu', info, 2, '；协纪卷三十五谓周堂术士捏造、勿拘忌，降中煞不否决'); if (zb1) out.push(zb1);
       var zb2 = ztBad('baihu', info, 1, '；值凶可杀三牲祭白虎解'); if (zb2) out.push(zb2);
       if (opts.marryMode === 'naxu') { var zb3 = ztBad('naxu', info, 2); if (zb3) out.push(zb3); }
     }
-    if (ev.id === 'anchuang') { var zb4 = ztBad('anchuang', info, 2); if (zb4) out.push(zb4); }
+    if (ev.id === 'anchuang') { var zb4 = ztBad('anchuang', info, 2); if (zb4) out.push(zb4);
+      if (dz === 8) out.push({ name: '申日', level: 2, desc: '协纪卷十一安床忌申日。' }); }
     if (ev.id === 'anzao') {
       var zb5 = ztBad('qizao', info, 2); if (zb5) out.push(zb5);
       var zb6 = ztBad('zuozao', info, 2); if (zb6) out.push(zb6);
@@ -748,8 +766,10 @@
         out.push({ name: '重丧日', level: 2, desc: '破土忌重丧日（原书 p.96），即复日双干之日。' });
     }
     if (ev.extra !== 'anzang') return out;
-    // 重日：巳日、亥日
-    if (dz === 5 || dz === 11) out.push({ name: '重日', level: 3, desc: '重丧之日，安葬大忌。' });
+    // 重日：巳日、亥日；德赦六合遇之不忌（协纪卷十）
+    var luckN = ss ? ss.lucky.map(function (x) { return x.name; }) : [];
+    var hasDeSet = DE_SET.some(function (n) { return luckN.indexOf(n) >= 0; });
+    if ((dz === 5 || dz === 11) && !hasDeSet) out.push({ name: '重日', level: 3, desc: '重丧之日，安葬大忌（德赦六合遇之则不忌，今无）。' });
     // 三丧日：春辰、夏未、秋戌、冬丑
     var sanSang = [4, 7, 10, 1][season];
     if (dz === sanSang) out.push({ name: '三丧日', level: 3, desc: '三丧日，忌安葬。' });
@@ -762,7 +782,7 @@
       4: ['丙', '壬'], 10: ['丙', '壬'], 5: ['丁', '癸'], 11: ['丁', '癸'] };
     if (map[lm2] && map[lm2].indexOf(GAN[dg]) >= 0) {
       var luckNames = ss ? ss.lucky.map(function (x) { return x.name; }) : [];
-      var deShe = ['天德', '月德', '天赦', '六合'].some(function (n) { return luckNames.indexOf(n) >= 0; });
+      var deShe = DE_SET.some(function (n) { return luckNames.indexOf(n) >= 0; });
       if (!deShe) {
         if (luckNames.indexOf('鸣吠') >= 0) out.push({ name: '复日', level: 3, desc: '鸣吠遇复日则忌（协纪卷五复日按语），安葬大忌。' });
         else out.push({ name: '复日', level: 2, desc: '复日（双干，协纪卷五历例）；按语谓其忌不可从，降中煞不否决。' });
@@ -775,6 +795,7 @@
      四废/四穷随事入 veto（嫁娶/订婚/安葬/开业/立券），杨公忌辨讹已驳不否决，受死等随事而忌。
      注：四穷、八专 BAD_LEVEL 为 lv=2，系「lv=2 例外否决」，明示于此。 */
   var GLOBAL_VETO = ['月破', '岁破', '四离', '四绝'];
+  var GLOBAL_EXEMPT = { jisi: 1, qiuyi: 1, ruxue: 1 }; // 卷十：祭祀、求医、入学不忌月破四离四绝
 
   /* ---------- 评分 ---------- */
   function scoreDay(ev, info, ss, zm, zs, extraOpts) {
@@ -795,9 +816,7 @@
     var hasYuepo = ss.unlucky.some(function (x) { return x.name === '月破'; });
     var hasYueyan = ss.unlucky.some(function (x) { return x.name === '月厌'; });
 
-    /* 德赦抵消（协纪卷十铺注条例：吉足胜凶从宜、吉凶相抵、德犹忌仍注忌）：
-       规则——天德/月德/天赦任一命中时，本事所忌之中煞（lv2）扣分减半；大煞（lv3）与否决不受抵消。 */
-    var hasDeShe = ss.lucky.some(function (x) { return ['天德', '月德', '天赦'].indexOf(x.name) >= 0; });
+    var hasDeShe = ss.lucky.some(function (x) { return DE_SET.indexOf(x.name) >= 0; });
     var deSheUsed = false;
     ss.unlucky.forEach(function (o) {
       if (o.name === '大耗' && hasYuepo) return;
@@ -810,15 +829,20 @@
       var inList = ev.ji.indexOf(o.name) >= 0;
       if (inList) {
         w *= 1.45;
-        if (hasDeShe && o.level === 2) { w *= 0.5; deSheUsed = true; }
-        reasons.push({ t: 'bad', k: o.name, w: w, d: o.desc });
+        if (hasDeShe && KEJIE.indexOf(o.name) >= 0) {
+          w = 0; deSheUsed = true;
+          reasons.push({ t: 'good', k: '德赦解' + o.name, w: 1, p: 1, d: '德合赦愿三合六合命中，' + o.name + '依协纪卷十德赦不忌，全免。' });
+        } else {
+          if (hasDeShe && o.level === 2 && YOUJI.indexOf(o.name) < 0) { w *= 0.5; deSheUsed = true; }
+          reasons.push({ t: 'bad', k: o.name, w: w, d: o.desc });
+        }
       }
       else { w *= 0.3; }
-      if (ev.veto.indexOf(o.name) >= 0 || GLOBAL_VETO.indexOf(o.name) >= 0) vetoHit.push(o.name);
+      if (ev.veto.indexOf(o.name) >= 0 || (GLOBAL_VETO.indexOf(o.name) >= 0 && !(GLOBAL_EXEMPT[ev.id] && o.name !== '岁破'))) vetoHit.push(o.name);
       B += w;
     });
 
-    if (deSheUsed) reasons.push({ t: 'good', k: '德赦抵消', w: 1, p: 1, d: '天德/月德/天赦命中，依协纪卷十铺注条例，中煞扣分减半；大煞与否决不抵消。' });
+    if (deSheUsed) reasons.push({ t: 'good', k: '德赦抵消', w: 1, p: 1, d: '德合赦愿三合六合命中，依协纪卷十：可解者全免、其余中煞减半，犹忌者（归忌土符四忌等）与大煞否决不抵消。' });
     /* extraBad 分轻重（依原书 p.136「大煞避之，中煞制或化之」）：
        lv>=3 大忌入否决、扣 16；lv===2 中煞扣 10 分不否决；lv===1 次级禁忌扣 6 分。
        例外：事项 veto 名单明列者（如购车之五不归）不论 lv 均入否决。 */
@@ -834,11 +858,15 @@
     var bad = 32 * (1 - Math.exp(-B / 26));
     var s = 57 + good - bad;
 
-    // 事项专有吉日（如安门之门光星）
-    extraGood(ev, info, extraOpts).forEach(function (o) {
-      s += o.w;
-      reasons.push({ t: 'good', k: o.name, w: o.w, d: o.desc });
-    });
+    // 事项专有吉日：否决日不加分（门控），合计封顶 10 分防叠加压过神煞本体
+    if (!vetoHit.length) {
+      var egSum = 0;
+      extraGood(ev, info, extraOpts).forEach(function (o) {
+        var add = Math.max(0, Math.min(o.w, 10 - egSum));
+        egSum += add;
+        if (add > 0) { s += add; reasons.push({ t: 'good', k: o.name, w: add, d: o.desc }); }
+      });
+    }
 
     // 开业专补（书 p.10–11）：生气/天富/极富/天财可兼查流年与老板年命，另增命主天财（以老板年干查）
     if (ev.id === 'kaiye') {
@@ -1056,17 +1084,7 @@
       }
     }
 
-    // 五离日（申、酉）只忌嫁娶/订婚/立券/出行（协纪：婚姻、会亲、交关、立券），封顶66为代码量化
-    var hasWuli = ss.unlucky.some(function (o) { return o.name === '五离'; });
-    if (hasWuli && ev.ji.indexOf('五离') >= 0) {
-      if (s > 66) {
-        reasons.push({
-          t: 'bad', k: '五离封顶', w: Math.round(s - 66), p: 1,
-          d: '五离日主分离离散，本事忌之，故评分封顶 66 分，最高不列「吉/上吉」。'
-        });
-      }
-      s = Math.min(s, 66);
-    }
+    // 五离：协纪卷十嫁娶不忌、德合赦三合六合可解；仅订婚/立券随事扣分（德解见 KEJIE），不再封顶
 
     if (vetoHit.length) s = Math.min(s, 26);
     s = Math.round(Math.max(4, Math.min(98, s)));

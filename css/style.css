@@ -2032,3 +2032,14 @@ p,li,td,th { overflow-wrap:break-word; }
 @media print{
   .today-nav,.scan-panel{display:none !important}
 }
+
+/* v14：交节标注 / 四柱重算 / 时辰点选 / 新版提示 */
+.term-chip{display:inline-block;padding:1px 7px;border:1px solid #b98a2f;border-radius:9px;color:#7d5a14;background:#fdf3d7;font-size:11px;line-height:1.5;vertical-align:1px}
+.term-note{margin:0 0 12px;padding:9px 12px;border:1px solid #e3cf9a;border-radius:8px;background:#fdf6dd;color:#6b5210;font-size:13px;line-height:1.65}
+button.hour{font:inherit;text-align:left;cursor:pointer;width:100%}
+button.hour.sel{outline:2px solid #8c2b22;outline-offset:-2px}
+.four-box{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin:10px 0 2px;padding:9px 12px;border:1px solid #d8c9a8;border-radius:8px;background:#fbf6ea;font-size:13px}
+.four-box b{color:#8c2b22}
+.sw-update{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:200;display:flex;gap:10px;align-items:center;padding:10px 16px;border-radius:24px;background:#3c2d1e;color:#fff8ef;box-shadow:0 6px 24px rgba(0,0,0,.28);font-size:14px}
+.sw-update button{font:inherit;padding:4px 14px;border:0;border-radius:16px;background:#8c2b22;color:#fff8ef;cursor:pointer}
+@media print{.sw-update{display:none}}

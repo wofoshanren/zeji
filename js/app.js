@@ -3,7 +3,7 @@
  * ============================================================ */
 (function () {
   'use strict';
-  var APP_VERSION = 'v13.2 · 2026-12-28'; /* 与 index.html 资源 ?v=132、页脚同步 */
+  var APP_VERSION = 'v14 · 2026-12-28'; /* 与 index.html 资源 ?v=14、页脚同步 */
 
   var C = window.ZeCalendar, S = window.ZeShensha, E = window.ZeEvents,
       Z = window.ZeZhuming, Q = window.ZeZuoshan;
@@ -42,8 +42,17 @@
     if (el) { el.textContent = state.rangeNotice; el.hidden = !state.rangeNotice; }
   }
 
-  var today = new Date();
-  today.setHours(0, 0, 0, 0);
+  /* 今日以北京时间为准（GB/T 33661），海外打开不差日 */
+  function beijingToday() {
+    try {
+      var parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai',
+        year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(parts);
+      if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+    } catch (e) { }
+    var d = new Date(); d.setHours(0, 0, 0, 0); return d;
+  }
+  var today = beijingToday();
 
   var state = {
     view: 'pick',
@@ -59,6 +68,8 @@
     region: '',          // 地区（见 REGION_TS）
     longitude: null,     // 东经度数（73–135），填了覆盖省级时差
     fenjinDeg: null,     // 罗盘度数（0–360），定分金与坐山
+    lateZi: false,       // 晚子时换日（默认关：23时按当日日柱）
+    drawerHour: -1,      // 抽屉点选时辰（-1 未选，四柱重算用）
     ymOpen: false,       // 年月概览面板展开否
     zsj: { shan: '', deg: 7 },   // 兼山：shan 为所兼之山，deg 为兼度
     favs: {},            // 候选日：{ eventId: ['YYYY-MM-DD', ...] }
@@ -151,7 +162,7 @@
   }
 
   function todayStr() {
-    var d = new Date();
+    var d = beijingToday();
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   }
   // 主命资料按「事由类别」分开保存：work 事业祈福 / house 宅舍 / grave 阴宅 / marry 婚育
@@ -402,6 +413,7 @@
     };
     if (!b) return p;
     if (b.clock && /^\d{1,2}:\d{2}$/.test(b.clock)) p.clock = b.clock; /* 原始钟表时间，供交节时刻判定 */
+    p.lateZi = !!state.lateZi; /* buildPillars 若支持 opts.lateZi 直接生效；不支持时下方移日兜底 */
     if (p.mode === 'year') {
       if (b.y) p.y = b.y;
       return p;
@@ -415,6 +427,12 @@
     } else {
       if (!b.y || !b.m || !b.d) return p;
       p.y = b.y; p.m = b.m; p.d = b.d; p.full = true;
+    }
+    /* 晚子时换日：23:00–23:59 出生按次日日柱（时干随次日日干起） */
+    if (state.lateZi && p.full && p.clock && +p.clock.slice(0, 2) === 23) {
+      var nd = new Date(p.y, p.m - 1, p.d + 1);
+      p.y = nd.getFullYear(); p.m = nd.getMonth() + 1; p.d = nd.getDate();
+      p.hour = 0; p.lateZiShifted = true;
     }
     return p;
   }
@@ -723,7 +741,7 @@
   }
 
   function saveTs() {
-    try { localStorage.setItem(TS_KEY, JSON.stringify({ on: state.tsOn, region: state.region, lon: state.longitude })); } catch (e) { }
+    try { localStorage.setItem(TS_KEY, JSON.stringify({ on: state.tsOn, region: state.region, lon: state.longitude, lateZi: !!state.lateZi })); } catch (e) { }
   }
   function validRegion(r) {
     return REGION_TS.some(function (x) { return x[0] === r; });
@@ -735,6 +753,7 @@
       state.longitude = (typeof o.lon === 'number' && isFinite(o.lon) && o.lon >= 73 && o.lon <= 135)
         ? Math.round(o.lon * 10) / 10 : null;
       state.tsOn = !!o.on && (!!state.region || state.longitude != null);
+      state.lateZi = !!o.lateZi;
     } catch (e) { }
   }
 
@@ -745,6 +764,14 @@
     }).join('');
     sel.value = state.region || '';
     $('#tsOn').checked = !!state.tsOn;
+    var lz = $('#lateZiOn');
+    if (lz) {
+      lz.checked = !!state.lateZi;
+      lz.addEventListener('change', function () {
+        state.lateZi = this.checked;
+        saveTs(); buildZmForm(E.BY_ID[state.eventId]); calc();
+      });
+    }
     syncLonControls();
 
     function refreshTs() {
@@ -1099,18 +1126,45 @@
     });
   }
 
-  /* 单日评分链（calc 与跨年扫描共用） */
-  function scoreOneDay(ev, list, kind, d) {
+  /* 分金入评分：fenjinJudge.adj 并入扶山分；孤虚空亡于风水类大扣、半风水中扣。
+     分金为坐向常数（逐日同值），故整体平移扶山分，不改变逐日排序，只定可用与否。 */
+  function applyFenjin(ev, zs, list) {
+    if (!zs || state.fenjinDeg == null || !Q || typeof Q.fenjinJudge !== 'function') return zs;
+    var mainWx = (list && list.length && list[0].nayin) ? list[0].nayin.slice(-1) : null;
+    var j = null;
+    try { j = Q.fenjinJudge(state.fenjinDeg, mainWx); } catch (e) { }
+    if (!j || !j.fenjin) return zs;
+    var nat = natureOf(ev);
+    var extra = (!j.fenjin.usable && nat === 'feng') ? -12
+      : (!j.fenjin.usable && nat === 'half') ? -6 : 0;
+    var total = j.adj + extra;
+    zs.adj = Math.max(-52, Math.min(30, zs.adj + total));
+    zs.fenjin = { deg: state.fenjinDeg, ganzhi: j.fenjin.ganzhi, nayin: j.fenjin.nayin,
+      qi: j.fenjin['气'], usable: j.fenjin.usable, adj: total, verdict: j.verdict };
+    (j.hits || []).forEach(function (x) {
+      zs.hits.push({ t: x.t, k: '分金·' + x.k, w: x.w, d: x.d });
+    });
+    if (extra) zs.hits.push({ t: 'bad', k: '分金·孤虚空亡大扣', w: -extra,
+      d: '坐向压' + j.fenjin['气'] + '分金（' + j.fenjin.ganzhi + '），风水类不可用，宜移线至丙丁庚辛旺相分金，故大扣。' });
+    if (!j.fenjin.usable && nat === 'feng') {
+      zs.notes = (zs.notes || []).concat(['分金孤虚空亡，风水类大扣；宜移线度至旺相分金再用。']);
+    }
+    return zs;
+  }
+
+  /* 单日评分链（calc 与跨年扫描共用）；hourZhi 传入则补龙扶山相主按四柱重算 */
+  function scoreOneDay(ev, list, kind, d, hourZhi) {
+    var hzOpt = (hourZhi != null && hourZhi >= 0 && hourZhi <= 11) ? { hourZhi: hourZhi } : {};
     var info = C.dayInfo(d);
     var ss = S.evaluate(info);
-    var zm = list.length ? Z.analyze(info, list, { kind: kind, shan: state.zuoshan, eventId: ev.id, marryMode: state.marryMode }) : null;
+    var zm = list.length ? Z.analyze(info, list, Object.assign({ kind: kind, shan: state.zuoshan, eventId: ev.id, marryMode: state.marryMode }, hzOpt)) : null;
     var zs = null;
     if (zsNeed(ev) && state.zuoshan) {
       var zscene = ev.scenes ? state.zsScene : (natureOf(ev) === 'half' ? 'move' : 'build');
-      zs = Q.analyze(info, state.zuoshan, ss, { jian: state.zsj.shan, deg: state.zsj.deg, mainGan: list.length ? list[0].yearGan : null, mainZhi: list.length ? list[0].yearZhi : null });
-      if (zs) { zs.scene = zscene; zs.jian = state.zsj.shan; zs.deg = state.zsj.deg; }
+      zs = Q.analyze(info, state.zuoshan, ss, Object.assign({ jian: state.zsj.shan, deg: state.zsj.deg, mainGan: list.length ? list[0].yearGan : null, mainZhi: list.length ? list[0].yearZhi : null }, hzOpt));
+      if (zs) { zs.scene = zscene; zs.jian = state.zsj.shan; zs.deg = state.zsj.deg; applyFenjin(ev, zs, list); }
     }
-    var longRes = (zsNeed(ev) && state.lailong && Q.analyzeLong) ? Q.analyzeLong(info, state.lailong) : null;
+    var longRes = (zsNeed(ev) && state.lailong && Q.analyzeLong) ? Q.analyzeLong(info, state.lailong, hzOpt) : null;
     var sc = E.scoreDay(ev, info, ss, zm, zs, { longRes: longRes, marryDate: state.marryDate, marryMode: state.marryMode });
     return { info: info, ss: ss, sc: sc, zm: zm, zs: zs, longRes: longRes };
   }
@@ -1187,6 +1241,17 @@
 
   function termLine(info) {
     return '起课 ' + info.solarTerm.name + '后 · ' + C.ZHI[info.monthZhi] + '月建 · ' + info.gz.year.name + '年';
+  }
+
+  /* 交节当日标注：日课整日按交节后月建论，交节前用事属上一节气，须明示 */
+  function termDayNote(info) {
+    var tt = info && info.todayTerm;
+    if (!tt) return '';
+    return '今日 ' + (tt.time || '') + ' 交' + tt.name + '，此前属上一节气月建';
+  }
+  function termDayChip(info) {
+    var n = termDayNote(info);
+    return n ? '<span class="term-chip" title="' + escapeHtml(n + '；日课按交节后月建推演，交节前用事请避开或按上月论') + '">交节日</span>' : '';
   }
 
   function renderCondSummary() {
@@ -1426,7 +1491,7 @@
           + '<div class="pick-lunar">' + info.lunar.monthName + info.lunar.dayName + '　' + info.gz.year.name + '年</div>'
           + '<div class="pick-gz">' + info.gz.month.name + '月　' + info.gz.day.name + '日　' + info.jianchu.name + '日</div>'
           + '<div class="pick-chong">' + chongShaHtml(info) + '</div>'
-          + '<div class="pick-tags">' + gmTags(r.sc, 3) + '</div>'
+          + '<div class="pick-tags">' + termDayChip(info) + gmTags(r.sc, 3) + '</div>'
           + '<div class="pick-score">' + r.sc.score + '</div>'
           + '</div>';
       });
@@ -1457,7 +1522,7 @@
             + '<span>' + info.huanghei.name + (info.huanghei.isHuang ? '（黄道）' : '（黑道）') + '</span>'
             + '<span>日干<i>' + info.dayState + '</i></span>'
             + '<span>旬空<i>' + info.xunkong.join('') + '</i></span></div>'
-            + '<div class="day-tags">' + vetoHtml(r.sc) + gmTags(r.sc, 4) + '</div>'
+            + '<div class="day-tags">' + termDayChip(info) + vetoHtml(r.sc) + gmTags(r.sc, 4) + '</div>'
             + '</div>'
             + '<div class="day-right">'
             + '<button type="button" class="fav-star' + (fav ? ' on' : '') + '" data-fav="' + escapeHtml(ds) + '"'
@@ -1557,12 +1622,21 @@
   }
 
   var drawerReturnFocus = null;
-  function openDrawer(idx) {
-    var r = state.lastResults[idx];
-    if (!r) return;
+  function openDrawer(idx, hourZhi) {
+    var r0 = state.lastResults[idx];
+    if (!r0) return;
     state.drawerIdx = idx;
-    var info = r.info, ss = r.ss, sc = r.sc;
+    state.drawerHour = (hourZhi != null && hourZhi >= 0 && hourZhi <= 11) ? hourZhi : -1;
     var ev = E.BY_ID[state.eventId];
+    var r = r0;
+    /* 点选时辰：以时支重算补龙扶山相主四柱分（协纪四柱八字法） */
+    if (state.drawerHour >= 0) {
+      var list4 = state.lastZmList || currentZmList();
+      var kind4 = ev.zm ? ev.zm.kind : 'work';
+      var d4 = new Date(r0.info.y, r0.info.m - 1, r0.info.d);
+      try { r = scoreOneDay(ev, list4, kind4, d4, state.drawerHour); } catch (e) { r = r0; }
+    }
+    var info = r.info, ss = r.ss, sc = r.sc;
 
     $('#drawerTitle').innerHTML = '<div class="dt-date">' + info.y + ' 年 ' + info.m + ' 月 ' + info.d + ' 日　星期' + WEEK[info.weekday] + '</div>'
       + '<div class="dt-sub">' + info.lunar.monthName + info.lunar.dayName + '　·　' + info.gz.year.name + '年　' + info.gz.month.name + '月　' + info.gz.day.name + '日　·　' + info.solarTerm.name + '后</div>';
@@ -1579,6 +1653,10 @@
     }
 
     var h = '';
+    if (termDayNote(info)) {
+      h += '<p class="term-note">⚠ ' + escapeHtml(termDayNote(info))
+        + '。本日评分按交节后月建（' + C.ZHI[info.monthZhi] + '月）推演；若在交节时刻前用事，年/月柱与建除神煞属上一节气，宜避开交节前后或改期。</p>';
+    }
 
     // 四柱
     var ygz = info.gz.year, mgz = info.gz.month, dgz = info.gz.day;
@@ -1623,7 +1701,7 @@
 
     // 时辰（时辰层判定 ZeZhuming.analyzeHours：贵人时/禄时/合日/时冲命；不存在则只用原时家吉凶）
     var hourLayer = (Z && typeof Z.analyzeHours === 'function')
-      ? Z.analyzeHours(info, state.lastZmList) : null;
+      ? Z.analyzeHours(info, state.lastZmList, { shan: state.zuoshan, long: state.lailong }) : null;
     h += '<div class="d-sec"><h4>十 二 时 辰</h4><div class="hours">';
     for (var hz = 0; hz < 12; hz++) {
       var hr = S.hourLucky(info, hz);
@@ -1636,6 +1714,10 @@
           else if (hz !== ZZ && (Z.XING[ZZ] === hz || Z.XING[hz] === ZZ)) { hzTag.push('刑' + pp.name + '命'); }
           else if (Z.HAI[ZZ] === hz) { hzTag.push('害' + pp.name + '命'); }
         });
+      }
+      if (state.lailong && Q.GONG_OF && Q.GONG_OF[state.lailong] != null
+          && hz === Q.chongZhi(Q.GONG_OF[state.lailong])) {
+        hzTag.push('冲来龙（' + state.lailong + '龙）');
       }
       if (r.zs) {
         var gong = r.zs.gong;
@@ -1651,11 +1733,22 @@
       if (isBest) cls = 'good best';
       else if (hl && hl.score < 60 && cls !== 'bad') cls = 'bad';
       var hzTip = hr.tags.concat(hzTag).concat(hl ? hl.notes : []).join('；') || '无特殊';
-      h += '<div class="hour ' + cls + '" title="' + escapeHtml(hzTip) + '">'
+      h += '<button type="button" class="hour ' + cls + (state.drawerHour === hz ? ' sel' : '')
+        + '" data-hour="' + hz + '" aria-pressed="' + (state.drawerHour === hz)
+        + '" title="' + escapeHtml(hzTip + '；点选以此时重算四柱分') + '">'
         + '<div class="h-zhi">' + C.ZHI[hz] + '时　' + hr.ganzhi + '</div>'
         + '<div class="h-range">' + ((state.tsOn && state.region) ? clockRangeOfHour(hz) : hr.range) + '</div>'
         + '<div class="h-level">' + (isBest ? '吉时' : hitMing ? hitLabel : hr.level)
-        + (hl ? ' <span class="h-score">' + hl.score + '分</span>' : '') + '</div></div>';
+        + (hl ? ' <span class="h-score">' + hl.score + '分</span>' : '') + '</div></button>';
+    }
+    if (state.drawerHour >= 0) {
+      var hzName = C.ZHI[state.drawerHour] + '时';
+      h += '</div><div class="four-box"><b>四柱重算 · ' + hzName + '</b>'
+        + '<span>评分 <b>' + sc.score + ' 分</b>（' + sc.label + '，三柱 ' + r0.sc.score + ' 分）'
+        + '　扶山 ' + (sc.zsAdj >= 0 ? '+' : '') + sc.zsAdj
+        + '　补龙 ' + (sc.longAdj >= 0 ? '+' : '') + (sc.longAdj || 0)
+        + '　相主 ' + (sc.zmAdj >= 0 ? '+' : '') + (sc.zmAdj || 0) + '</span>'
+        + '<span class="micro">补龙、扶山、相主已含时支按四柱判定；再点同一时辰取消。</span></div><div>';
     }
     if (hourLayer) {
       var bestH = hourLayer.filter(function (x) { return x.score >= 70; });
@@ -1686,7 +1779,7 @@
         + '<i>' + cfg.mode + '</i></div>';
       h += '<p class="micro">「二要坐向逢三合」「山头有煞怎奈何，贵人禄马喜相过；三奇诸德能降煞」「生旺得合喜相逢，须避克破与刑冲」。书云「坐山原不可克制，可克则克倒坐山矣」，故山头「只可用化解而不可用制」。'
         + (ev.zm && ev.zm.kind === 'grave'
-          ? '<br>阴宅以补龙为重、坐山次之：书云「发福全在龙上，坐山其次，向又更次」。分金度数未收；若已选「来龙入首」，另见下方「补龙」推演。'
+          ? '<br>阴宅以补龙为重、坐山次之：书云「发福全在龙上，坐山其次，向又更次」。分金已由罗盘度数判定并入扶山分；若已选「来龙入首」，另见下方「补龙」推演。'
           : '')
         + '</p>';
       h += '<ul class="fs-hits">';
@@ -1784,6 +1877,7 @@
     $('#drawerNav').innerHTML = '';
     $('#drawerBody').innerHTML = '';
     state.drawerIdx = -1;
+    state.drawerHour = -1;
     if (wasOpen && drawerReturnFocus && document.contains(drawerReturnFocus)
         && typeof drawerReturnFocus.focus === 'function') {
       drawerReturnFocus.focus();
@@ -1801,13 +1895,9 @@
     var p = String(dstr).split('-');
     var dt = new Date(+p[0], +p[1] - 1, +p[2]);
     if (isNaN(dt.getTime())) return null;
-    var info = C.dayInfo(dt), ss = S.evaluate(info), list = currentZmList();
+    var list = currentZmList();
     var kind = ev.zm ? ev.zm.kind : 'work';
-    var zm = list.length ? Z.analyze(info, list, { kind: kind, shan: state.zuoshan, eventId: ev.id, marryMode: state.marryMode }) : null;
-    var zs = (zsNeed(ev) && state.zuoshan) ? Q.analyze(info, state.zuoshan, ss, { jian: state.zsj.shan, deg: state.zsj.deg, mainGan: list.length ? list[0].yearGan : null, mainZhi: list.length ? list[0].yearZhi : null }) : null;
-    if (zs) { zs.scene = state.zsScene; zs.jian = state.zsj.shan; zs.deg = state.zsj.deg; }
-    var longRes = (zsNeed(ev) && state.lailong && Q.analyzeLong) ? Q.analyzeLong(info, state.lailong) : null;
-    return { info: info, ss: ss, sc: E.scoreDay(ev, info, ss, zm, zs, { longRes: longRes, marryDate: state.marryDate, marryMode: state.marryMode }), zm: zm, zs: zs, longRes: longRes };
+    return scoreOneDay(ev, list, kind, dt);
   }
 
   function openCompare() {
@@ -2161,7 +2251,7 @@
         + '<p><b>风水择日</b>——竖造、动土、修造、安门、安灶、阳宅放水、安葬、破土；入宅之新建与修整后入宅；开业之新厂新店首次。书云「择日是风水择日，按风水择日的宜忌进行，坐向按《二十四山择日》进行」。</p>'
         + '<p><b>半风水半民俗</b>——搬家入宅（以家主年命为核心，兼顾新宅坐向）、避宅出火、宅内安神位与修方催福（书云「安香偏向风水择日为主」）。</p>'
         + '<p><b>民俗择日</b>——开业之例行与奠基、出行求财、购车、上官赴任、入学拜师、立券交易、嫁娶、订婚、安床、满月、升学宴、一般祈福等。书云开业「也属于民俗择日和风水无关」，原厂例行开业与奠基「不考虑坐山」，以老板年命为主。</p>'
-        + '<p class="note">书又云「发福全在龙上，坐山其次，向又更次」——纵是风水择日，龙重于山，山重于向。本站已收来龙入首（可选「补龙」），分金度数仍未收，读者当知此限。</p>'
+        + '<p class="note">书又云「发福全在龙上，坐山其次，向又更次」——纵是风水择日，龙重于山，山重于向。本站已收来龙入首（可选「补龙」）与分金（度数判定入分），读者当知此限。</p>'
     },
     {
       title: '山头与扶山',
@@ -2170,7 +2260,7 @@
         + '<p><b>一、不可硬克、不可冲山。</b>「坐山原不可克制，可克则克倒坐山矣」「山头有杀，只可用化解而不可用制」；「其余各山最忌支冲，灾忌天干克山」。惟<b>辰戌丑未四墓之山「不冲则不开」</b>，一字冲无忌，冲多则破。</p>'
         + '<p><b>二、三合补山。</b>书例：「亥龙作亥山巳向，只用酉丑金局以生亥龙就行，加巳字则冲破亥山」——取同气局或生山局补之，冲山之字不作补。</p>'
         + '<p><b>三、化解。</b>「山头有煞怎奈何，贵人禄马喜相过；三奇诸德能降煞」：乙丙丁三奇、天德月德岁德、天乙贵人、禄、驿马到山，可以降煞；「不犯山家三煞」。</p>'
-        + '<p class="note">本站按二十四山正五行逐日判冲山、克山、刑害、三合补山、山家三煞与化解；<b>分金度数未收</b>，若已选「来龙入首」则可并参「补龙」。</p>'
+        + '<p class="note">本站按二十四山正五行逐日判冲山、克山、刑害、三合补山、山家三煞与化解；<b>分金</b>填罗盘度数即判定入分，若已选「来龙入首」则可并参「补龙」。</p>'
     },
     {
       title: '选用年要旨',
@@ -2417,7 +2507,7 @@
         else if (sc.veto.length || sc.grade <= 2) ji.push(e2.name);
       } catch (err) { }
     });
-    var hourLayer = (Z && typeof Z.analyzeHours === 'function') ? Z.analyzeHours(info, []) : null;
+    var hourLayer = (Z && typeof Z.analyzeHours === 'function') ? Z.analyzeHours(info, [], { shan: state.zuoshan, long: state.lailong }) : null;
     var hoursHtml = '';
     for (var hz = 0; hz < 12; hz++) {
       var hr = S.hourLucky(info, hz);
@@ -2449,7 +2539,9 @@
       + '<span>旬空 <b>' + info.xunkong.join('') + '</b></span>'
       + '<span>日干' + C.GAN[info.gz.day.gan] + '（' + info.dayWx + '）' + info.dayState + '于' + C.ZHI[info.monthZhi] + '月</span>'
       + '<span>节气 ' + info.solarTerm.name + ' ' + info.solarTerm.m + '/' + info.solarTerm.d
-      + ' → ' + info.nextSolarTerm.name + ' ' + info.nextSolarTerm.m + '/' + info.nextSolarTerm.d + '</span></div>'
+      + ' → ' + info.nextSolarTerm.name + ' ' + info.nextSolarTerm.m + '/' + info.nextSolarTerm.d + '</span>'
+      + (termDayNote(info) ? '<span class="term-chip">' + escapeHtml(termDayNote(info)) + '</span>' : '')
+      + '</div>'
       + '<div class="today-yiji"><div class="ty yi"><b>宜</b><span>' + (yi.length ? yi.join('、') : '诸事平平') + '</span></div>'
       + '<div class="ty ji"><b>忌</b><span>' + (ji.length ? ji.join('、') : '无大忌') + '</span></div></div>'
       + '<div class="sha-groups">'
@@ -2553,7 +2645,7 @@
     var zsTxt = state.lastZs ? ('坐' + state.lastZs.shan + '向' + state.lastZs.xiang + '，山宫' + state.lastZs.gongName + '，正五行' + state.lastZs.wx) : '未选坐山';
     function dayBlock(r, rank) {
       var info = r.info, sc = r.sc;
-      var hl = (Z && typeof Z.analyzeHours === 'function') ? Z.analyzeHours(info, state.lastZmList) : null;
+      var hl = (Z && typeof Z.analyzeHours === 'function') ? Z.analyzeHours(info, state.lastZmList, { shan: state.zuoshan, long: state.lailong }) : null;
       var bestH = hl ? hl.filter(function (x) { return x.score >= 70; }) : [];
       return '<section class="day"><h3>' + rank + '　' + info.y + ' 年 ' + info.m + ' 月 ' + info.d + ' 日 星期' + WEEK[info.weekday]
         + '　<span class="score">' + sc.score + ' 分 · ' + sc.label + '</span></h3>'
@@ -2727,10 +2819,21 @@
       document.body.classList.remove('printing-drawer');
     });
 
-    /* PWA：注册 service worker（file:// 协议与不支持时跳过） */
+    /* PWA：注册 service worker（file:// 协议与不支持时跳过）；新版就绪提示刷新 */
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      var swReloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (swReloaded) return; swReloaded = true;
+        var bar = document.createElement('div');
+        bar.className = 'sw-update'; bar.setAttribute('role', 'status');
+        bar.innerHTML = '新版本可用 <button type="button">点击刷新</button>';
+        bar.querySelector('button').addEventListener('click', function () { location.reload(); });
+        document.body.appendChild(bar);
+      });
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('sw.js').catch(function () { });
+        navigator.serviceWorker.register('sw.js').then(function (reg) {
+          if (reg && reg.update) reg.update().catch(function () { });
+        }).catch(function () { });
       });
     }
 
@@ -2739,6 +2842,12 @@
       switchView('pick');
     });
 
+    $('#drawerBody').addEventListener('click', function (e) {
+      var hb = e.target.closest('[data-hour]');
+      if (!hb || state.drawerIdx < 0) return;
+      var hz = +hb.dataset.hour;
+      openDrawer(state.drawerIdx, state.drawerHour === hz ? -1 : hz);
+    });
     $('#drawerClose').addEventListener('click', closeDrawer);
     $('#overlay').addEventListener('click', closeDrawer);
     $('#drawerNav').addEventListener('click', function (e) {
@@ -2794,6 +2903,8 @@
         bindZsFor(zsBucket());
         state.favs = {};
         state.tsOn = false;
+        state.lateZi = false;
+        var lzEl = $('#lateZiOn'); if (lzEl) lzEl.checked = false;
         state.region = '';
         state.longitude = null;
         $('#tsOn').checked = false;

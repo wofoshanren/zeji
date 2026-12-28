@@ -4,11 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>择吉一本通 · 正五行择日推演</title>
-<meta name="description" content="依《择吉一本通》正五行择日：补龙、扶山、相主，二十四类用事日课推演，神煞速查与择日要诀。资料只存本机，无访问统计。">
+<meta name="description" content="依《择吉一本通》正五行择日：补龙、扶山、相主，28 类用事日课推演，神煞速查与择日要诀。资料只存本机，无访问统计。">
 <meta property="og:title" content="择吉一本通 · 正五行择日推演">
-<meta property="og:description" content="补龙、扶山、相主——依《择吉一本通》推演嫁娶、入宅、开业、安葬等二十四类用事吉日。">
+<meta property="og:description" content="补龙、扶山、相主——依《择吉一本通》推演嫁娶、入宅、开业、安葬等 28 类用事吉日。">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="zh_CN">
+<meta property="og:url" content="https://wofoshanren.github.io/zeji/">
+<meta property="og:image" content="https://wofoshanren.github.io/zeji/og.png">
+<link rel="canonical" href="https://wofoshanren.github.io/zeji/">
 <meta name="theme-color" content="#8c2b22">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%238c2b22'/%3E%3Ctext x='16' y='23' font-size='19' text-anchor='middle' fill='%23fff8ef' font-family='serif'%3E擇%3C/text%3E%3C/svg%3E">
 <link rel="manifest" href="manifest.json">
@@ -16,8 +19,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="择吉一本通">
-<link rel="apple-touch-icon" href="icon.svg">
-<link rel="stylesheet" href="css/style.css?v=132">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="css/style.css?v=14">
 </head>
 <body>
 
@@ -44,7 +47,7 @@
   <section id="view-today" class="view">
     <div class="page-head">
       <h2>今日黄历</h2>
-      <p>当日干支、建除、黄黑道、神煞与宜忌总览。宜忌按本站二十七类用事逐项评分汇总（未合主命坐山），大事仍请到「择日」页合命推演。</p>
+      <p>当日干支、建除、黄黑道、神煞与宜忌总览。宜忌按本站二十八类用事逐项评分汇总（未合主命坐山），大事仍请到「择日」页合命推演。</p>
     </div>
     <div id="todayHost"></div>
   </section>
@@ -105,6 +108,14 @@
           </div>
           <p class="micro ts-tip" id="tsLonTip">填经度则按 (经度−120)×4 分精确换算，覆盖省级约值</p>
           <p class="micro ts-tip">开启后同时用于「公历出生钟点」与「择日十二时辰」当地钟表时间换算。</p>
+          <div class="ts-row">
+            <label class="switch switch-mini">
+              <input type="checkbox" id="lateZiOn">
+              <span class="track"></span>
+              <span class="switch-label">晚子时换日</span>
+            </label>
+            <span class="micro ts-tip" style="margin:0">开：23:00–23:59 出生按次日日柱排主命；关（默认）：按当日日柱</span>
+          </div>
           <div id="zmHost"></div>
           <p class="micro" id="zmNote"></p>
           <button type="button" class="btn-clear" id="btnClearLocal">清除本机保存资料</button>
@@ -177,7 +188,7 @@
     <div class="about">
       <article>
         <h3>一、书本来源</h3>
-        <p>本站内容依据《择吉一本通》（扫描本，原书 177 页）整理。该书以杨筠松《千金歌》为纲，属「正五行择日」一派，核心为<strong>补龙、扶山、相主</strong>三原则；第二章逐项列出开业、入宅、嫁娶、安床、安葬等用事的宜忌（本站收录其中二十四类），第三章载年、月、日、时四层神煞的起例与吉凶。</p>
+        <p>本站内容依据《择吉一本通》（扫描本，原书 177 页）整理。该书以杨筠松《千金歌》为纲，属「正五行择日」一派，核心为<strong>补龙、扶山、相主</strong>三原则；第二章逐项列出开业、入宅、嫁娶、安床、安葬等用事的宜忌（本站收录 28 类，含原书未单列的小孩出生、修造厨房、启攒），第三章载年、月、日、时四层神煞的起例与吉凶。</p>
       </article>
       <article>
         <h3>二、历法推演</h3>
@@ -187,8 +198,8 @@
           <li>四柱：年柱以立春为界、月柱以十二节为界（五虎遁）、日柱以儒略日推干支、时柱以五鼠遁。</li>
           <li>建除十二神：日支与月建同支为「建」，顺行十二辰。</li>
           <li>黄黑道十二神：寅申月青龙起子、卯酉月起寅、辰戌月起辰、巳亥月起午、子午月起申、丑未月起戌。第六神协纪原文作「天德」，通行本多作「宝光」，系同一神之异文（协纪为别于月内天德而别名宝光），与月德天德非同一神。</li>
-          <li>口径说明：本站日期以北京时间为准；节气按交节时刻切换（v10 起），主命生于立春或节气交节当日者，年柱、月柱以交节时刻前后分界。23 时子时本站按当日日柱起时（晚子时不换日），23:00 后出生者请留意此口径。只填出生年者，若在立春（约 2 月 4 日）前出生，年命属上一年，请选上一年。杨公忌为后世通书民俗口径，《钦定协纪辨方书》卷三十六《辨讹》已明驳之，本站仅作民俗提示，不作一票否决。</li>
-          <li>通行/代码设定说明：杨公忌十三日、五离起例（申酉日）为通书通行口径，《择吉一本通》原书未载其起例；本站评分分值与吉凶分级（lv 分级、一票否决封顶等）为代码量化设定，原书仅有「大煞避之、中煞制化、小煞不必制化」之定性原则，无分值。补龙、扶山、相主在日评分中判年月日三柱（时辰另在时辰详情中判），与协纪四柱八字俱论之法有别，时柱冲命等不入日分否决。真太阳时换算 = 北京时间 + 经度修正（填东经度数则按 (经度−120)×4 分，否则用原书第 176 页省级表约值）+ 按出生日期的均时差（全年约 −14～+16 分钟）；1986–1991 年夏令时期间出生者钟点可能快 1 小时，本站只提示不自动扣除。</li>
+          <li>口径说明：本站日期以北京时间为准；节气按交节时刻切换（v10 起），主命生于立春或节气交节当日者，年柱、月柱以交节时刻前后分界。23 时子时默认按当日日柱起时（晚子时不换日）；主命区可开「晚子时换日」，开后 23:00–23:59 出生按次日日柱排柱。日课交节当日卡片与详情标注交节时刻，交节前用事属上一节气月建，宜避开交节前后。只填出生年者，若在立春（约 2 月 4 日）前出生，年命属上一年，请选上一年。杨公忌为后世通书民俗口径，《钦定协纪辨方书》卷三十六《辨讹》已明驳之，本站仅作民俗提示，不作一票否决。</li>
+          <li>通行/代码设定说明：杨公忌十三日、五离起例（申酉日）为通书通行口径，《择吉一本通》原书未载其起例；本站评分分值与吉凶分级（lv 分级、一票否决封顶等）为代码量化设定，原书仅有「大煞避之、中煞制化、小煞不必制化」之定性原则，无分值。补龙、扶山、相主日评分默认判年月日三柱；在日课详情点选时辰，即以时支重算四柱分（协纪四柱八字法）。填罗盘度数者，分金判定并入扶山分，孤虚空亡分金于风水类大扣。真太阳时换算 = 北京时间 + 经度修正（填东经度数则按 (经度−120)×4 分，否则用原书第 176 页省级表约值）+ 按出生日期的均时差（全年约 −14～+16 分钟）；1986–1991 年夏令时期间出生者钟点可能快 1 小时，本站只提示不自动扣除。</li>
         </ul>
       </article>
       <article>
@@ -257,7 +268,7 @@
   </section>
 
 </main>
-<footer class="site-foot">择吉一本通 · 正五行择日推演　v13.2 · 2026-12-28 更新</footer>
+<footer class="site-foot">择吉一本通 · 正五行择日推演　v14 · 2026-12-28 更新</footer>
 
 <!-- 日课详情抽屉 -->
 <div class="overlay" id="overlay"></div>
@@ -280,11 +291,11 @@
   <div class="cmp-body" id="cmpBody"></div>
 </aside>
 
-<script src="js/calendar.js?v=132"></script>
-<script src="js/zuoshan.js?v=132"></script>
-<script src="js/zhuming.js?v=132"></script>
-<script src="js/shensha.js?v=132"></script>
-<script src="js/events.js?v=132"></script>
-<script src="js/app.js?v=132"></script>
+<script src="js/calendar.js?v=14"></script>
+<script src="js/zuoshan.js?v=14"></script>
+<script src="js/zhuming.js?v=14"></script>
+<script src="js/shensha.js?v=14"></script>
+<script src="js/events.js?v=14"></script>
+<script src="js/app.js?v=14"></script>
 </body>
 </html>

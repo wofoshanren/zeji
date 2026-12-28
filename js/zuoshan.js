@@ -278,18 +278,20 @@
       });
     }
 
-    /* ---- 六、年、月三煞 ---- */
+    /* ---- 六、年、月三煞与年家方位煞：同位去重 ----
+       年三煞坐山、向犯太岁、岁破/灾煞/岁煞/丧门/吊客到山、伏兵/大祸到山、月三煞，
+       皆为「坐山宫位当煞方」一事之异名（协纪卷34「坐三煞向太岁」本是一事），
+       同位只计最高一项、保留否决，与 v10 神煞同位去重原则一致，不叠扣撞下限。 */
+    var fangCands = [];
     var yS = sanShaOf(info.gz.year.zhi);
     var mS = sanShaOf(info.monthZhi);
     if (yS.indexOf(gong) >= 0) {
       // 协纪卷34：「坐三煞向太岁，此不能制者也，不可犯也」「三煞可向不可坐，不易之论」
-      adj -= 20;
-      veto.push('坐山犯年三煞');
-      hits.push({
-        t: 'bad', k: '年三煞坐山', w: 20,
-        d: '本年三煞在' + yS.map(function (z) { return C.ZHI[z]; }).join('') + '方，坐山犯之。协纪卷34云「坐三煞……不能制者也，不可犯也」，化解不抵。'
+      fangCands.push({
+        k: '年三煞坐山', w: 20, veto: '坐山犯年三煞',
+        d: '本年三煞在' + yS.map(function (z) { return C.ZHI[z]; }).join('') + '方，坐山犯之。协纪卷34云「坐三煞……不能制者也，不可犯也」，化解不抵。',
+        note: '本年坐山犯三煞，协纪谓不能制，宜另择年份或坐向。'
       });
-      notes.push('本年坐山犯三煞，协纪谓不能制，宜另择年份或坐向。');
     }
     /* 龙家三煞（原书 p142-143「三字全忌、单字不忌」）：以坐山宫三合定三煞方，
        日课年月日三支全犯方忌，单字不忌。与年家坐煞非一事，分开判。 */
@@ -307,17 +309,15 @@
     /* 向犯太岁：协纪卷34「太岁可坐不可向，三煞可向不可坐」 */
     var xiangGong = (gong + 6) % 12;
     if (xiangGong === info.gz.year.zhi) {
-      adj -= 8;
-      hits.push({
-        t: 'bad', k: '向犯太岁', w: 8,
-        d: '朝向' + xiangOf(shan) + '正当太岁' + C.ZHI[info.gz.year.zhi] + '方，协纪卷34云「太岁可坐不可向」。'
+      fangCands.push({
+        k: '向犯太岁', w: 8,
+        d: '朝向' + xiangOf(shan) + '正当太岁' + C.ZHI[info.gz.year.zhi] + '方，协纪卷34云「太岁可坐不可向」。',
+        note: '本年向犯太岁，宜另择年份。'
       });
-      notes.push('本年向犯太岁，宜另择年份。');
     }
     if (mS.indexOf(gong) >= 0) {
-      adj -= 5;
-      hits.push({
-        t: 'bad', k: '月三煞', w: 5,
+      fangCands.push({
+        k: '月三煞', w: 5,
         d: '本月三煞在' + mS.map(function (z) { return C.ZHI[z]; }).join('') + '方，坐山犯之。'
       });
     }
@@ -329,27 +329,40 @@
       Object.keys(C.YEAR_FANG).forEach(function (name) {
         if (C.YEAR_FANG[name][yz] !== gong) return;
         var w = name === '岁破' ? 20 : name === '灾煞' ? 8 : name === '岁煞' ? 6 : 5;
-        adj -= w;
-        hits.push({
-          t: 'bad', k: '年' + name + '到山', w: w,
+        fangCands.push({
+          k: '年' + name + '到山', w: w,
+          veto: name === '岁破' ? '坐山犯岁破' : null,
+          note: name === '岁破' ? '坐山正当岁破之方（向太岁），书云「太岁可坐不可向」，宜另择坐向或年份。' : null,
           d: '本年' + name + '在' + C.ZHI[gong] + '方（' + (C.YEAR_FANG_NOTE[name] || '') + '）。'
             + '书云「所理之方不可立向、营造」。'
         });
-        if (name === '岁破') {
-          veto.push('坐山犯岁破');
-          notes.push('坐山正当岁破之方（向太岁），书云「太岁可坐不可向」，宜另择坐向或年份。');
-        }
       });
     }
     if (C.YEAR_FANG_GAN) {
       Object.keys(C.YEAR_FANG_GAN).forEach(function (name) {
         if (C.YEAR_FANG_GAN[name][yz] !== shan) return;
         var w = name === '伏兵' ? 8 : 6;
-        adj -= w;
-        hits.push({
-          t: 'bad', k: '年' + name + '到山', w: w,
+        fangCands.push({
+          k: '年' + name + '到山', w: w,
           d: '本年' + name + '在' + shan + '方（' + (C.YEAR_FANG_NOTE[name] || '') + '）。书云「伏兵大祸主兵革刑杀，所理之方忌修造」。'
         });
+      });
+    }
+    if (fangCands.length) {
+      var fangBest = fangCands.reduce(function (a, b) { return b.w > a.w ? b : a; });
+      adj -= fangBest.w;
+      fangCands.forEach(function (c) {
+        if (c.veto && veto.indexOf(c.veto) < 0) veto.push(c.veto);
+        if (c.note && notes.indexOf(c.note) < 0) notes.push(c.note);
+      });
+      hits.push({
+        t: 'bad',
+        k: fangCands.length > 1 ? fangBest.k + '（同位去重）' : fangBest.k,
+        w: fangBest.w,
+        d: fangCands.map(function (c) { return c.k + '：' + c.d; }).join(' ')
+          + (fangCands.length > 1
+            ? ' 以上同属坐山' + C.ZHI[gong] + '方一事之异名，同位只计最高一项（' + fangBest.w + '），否决保留，不叠扣。'
+            : '')
       });
     }
 

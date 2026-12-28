@@ -270,10 +270,10 @@
 
       /* 2. 刑、害（刑主命只以异支相刑论：寅巳申、丑戌未、子卯；
          辰午酉亥为自刑，书只用于「日建时」，同支在年月日柱作比和，不作刑）
-         现行取法：冲与刑独立判定，寅申、巳亥等既冲又刑者双计（冲分+刑分），凡例须注明。 */
+         v14：既冲又刑者（寅申、巳亥等）只计冲、不双计刑，冲重于刑。 */
       course.forEach(function (c) {
         if (c.z == null) return;
-        if (c.z !== ZZ && (XING[ZZ] === c.z || XING[c.z] === ZZ)) {
+        if (c.z !== ZZ && mod(c.z - ZZ, 12) !== 6 && (XING[ZZ] === c.z || XING[c.z] === ZZ)) {
           var wx = c.pos === '日' ? 6 : 4;
           r.hits.push({ t: 'bad', k: c.pos + '刑主命', w: wx, d: c.label + '地支' + ZHI[c.z] + '与主命年支' + ZHI[ZZ] + '相刑' });
           r.adj -= wx;
@@ -296,9 +296,10 @@
       });
 
       /* 4. 相主六格
-         现行取法：合官/合财、长生、临官逐柱叠加（年月日三柱可各计一次，无上限），
-         禄支同时触发临官格与禄马贵人双计；比肩、正印、偏印只计一次。凡例须注明。 */
-      var hasBi = false, hasZhengYin = false, pianYinN = 0, jieCaiN = 0, qiShaN = 0;
+         v14：合官/合财、长生、临官逐柱递减（首柱全分、次柱半分、余柱四分之一），
+         不再无上限叠加；临官格与禄马贵人之禄合并（禄只计临官格一处）；
+         比肩、正印、偏印只计一次。 */
+      var hasBi = false, hasZhengYin = false, pianYinN = 0, jieCaiN = 0, qiShaN = 0, heN = 0;
       course.forEach(function (c) {
         if (c.g == null) return;
         if (GANHE[ZG] === c.g) {
@@ -306,12 +307,15 @@
           var isGuan = (ss === 'qisha' || ss === 'zhengguan');
           var isCai = (ss === 'piancai' || ss === 'zhengcai');
           var nm = isGuan ? '合官格' : (isCai ? '合财格' : '天干作合');
+          heN++;
+          var heW = heN === 1 ? 12 : heN === 2 ? 6 : 3;
           r.hits.push({
-            t: 'good', k: nm, w: 12,
+            t: 'good', k: nm, w: heW,
             d: c.label + '天干' + GAN[c.g] + '与主命年干' + GAN[ZG] + '相合，'
               + (isGuan ? '合官者得贵' : isCai ? '合财者得富' : '合而有情')
+              + (heN > 1 ? '（合干第' + heN + '柱，递减计分）' : '')
           });
-          r.adj += 12;
+          r.adj += heW;
         } else if (c.g === ZG) {
           hasBi = true;
         } else if (ganShengGan(c.g, ZG)) {
@@ -330,15 +334,20 @@
       if (jieCaiN) { var jw = Math.min(8, jieCaiN * 4); r.hits.push({ t: 'bad', k: '劫财', w: jw, d: '日课天干劫财' + jieCaiN + '字，协纪卷33云「比肩上吉，劫财凶」' }); r.adj -= jw; }
       if (qiShaN >= 2) { r.hits.push({ t: 'bad', k: '七煞多见', w: 8, d: '日课天干七煞' + qiShaN + '字，协纪卷33云「七煞大能克命，一字可也，二字必凶」（干克命分另计）' }); r.adj -= 8; }
 
+      var csN = 0, lgN = 0;
       course.forEach(function (c) {
         if (c.z == null) return;
         if (c.z === CHANGSHENG[ZG]) {
-          r.hits.push({ t: 'good', k: '长生格', w: 8, d: c.label + '地支' + ZHI[c.z] + '为主命年干' + GAN[ZG] + '之长生，助旺相主之身' });
-          r.adj += 8;
+          csN++;
+          var csW = csN === 1 ? 8 : csN === 2 ? 4 : 2;
+          r.hits.push({ t: 'good', k: '长生格', w: csW, d: c.label + '地支' + ZHI[c.z] + '为主命年干' + GAN[ZG] + '之长生，助旺相主之身' + (csN > 1 ? '（第' + csN + '柱，递减计分）' : '') });
+          r.adj += csW;
         }
         if (c.z === LU[ZG]) {
-          r.hits.push({ t: 'good', k: '临官格', w: 8, d: c.label + '地支' + ZHI[c.z] + '为主命年干' + GAN[ZG] + '之禄，催旺相主之身' });
-          r.adj += 8;
+          lgN++;
+          var lgW = lgN === 1 ? 8 : lgN === 2 ? 4 : 2;
+          r.hits.push({ t: 'good', k: '临官格', w: lgW, d: c.label + '地支' + ZHI[c.z] + '为主命年干' + GAN[ZG] + '之禄，催旺相主之身' + (lgN > 1 ? '（第' + lgN + '柱，递减计分）' : '') });
+          r.adj += lgW;
         }
       });
 
@@ -354,10 +363,13 @@
         if (c.z === ym && luckyZ.indexOf('马') < 0) { luckyZ.push('马'); luckyTxt.push('驿马在' + ZHI[ym]); }
       });
       if (luckyZ.length) {
-        // 协纪卷33：「命禄与命贵人最吉，马次之，乃病地也」——禄贵各6、马3
-        var w3 = Math.min(14, (luckyZ.indexOf('禄') >= 0 ? 6 : 0) + (luckyZ.indexOf('贵人') >= 0 ? 6 : 0) + (luckyZ.indexOf('马') >= 0 ? 3 : 0));
-        r.hits.push({ t: 'good', k: '禄马贵人', w: w3, d: '日课年月日三柱见主命' + luckyTxt.join('、') + '，助旺相主之身，施力' });
-        r.adj += w3;
+        // 协纪卷33：「命禄与命贵人最吉，马次之，乃病地也」——贵6、马3；
+        // v14 禄已并入临官格计分，此处不再双计，只计贵人、马。
+        var w3 = (luckyZ.indexOf('贵人') >= 0 ? 6 : 0) + (luckyZ.indexOf('马') >= 0 ? 3 : 0);
+        if (w3 > 0) {
+          r.hits.push({ t: 'good', k: '禄马贵人', w: w3, d: '日课见主命' + luckyTxt.join('、') + '，助旺相主之身，施力' + (luckyZ.indexOf('禄') >= 0 ? '（禄已并入临官格，不双计）' : '') });
+          r.adj += w3;
+        }
       }
 
       /* 主命六合（协纪卷33「主命喜与八字六合而三合次之」） */
@@ -545,6 +557,11 @@
       out.adj += r.adj;
     });
 
+    /* v14 非线性压缩：|adj|≤16 原值，超出部分按 0.4 斜率递增，单调保留区分度，
+       避免下游缩放钳制（events 0.45 倍、封顶 16）把高分段整段截平。 */
+    out.adjRaw = out.adj;
+    var ax = Math.abs(out.adj);
+    if (ax > 16) out.adj = Math.round((out.adj < 0 ? -1 : 1) * (16 + (ax - 16) * 0.4));
     out.veto = out.veto.filter(function (v, i, a) { return a.indexOf(v) === i; });
     out.yearNote = out.yearNote.filter(function (v, i, a) { return a.indexOf(v) === i; });
     return out;
@@ -558,10 +575,31 @@
      分值以 60 为平、加减为代码设定，协纪无分值。 */
   var SANHE_JU = [[8, 0, 4], [2, 6, 10], [5, 9, 1], [11, 3, 7]]; // 申子辰 寅午戌 巳酉丑 亥卯未
   var LIUHE_H = { 0: 1, 1: 0, 2: 11, 11: 2, 3: 10, 10: 3, 4: 9, 9: 4, 5: 8, 8: 5, 6: 7, 7: 6 };
-  function analyzeHours(info, zmList) {
+  /* opts（v14）：{ shan: 坐山名或宫支, long: 来龙山名或宫支, mainGan: 主命年干, mainZhi: 主命年支 }
+     传入则时辰层并判时冲山、时冲龙、时犯天罡、主命贵人禄时，与四柱法衔接，
+     免「吉时正冲坐山」。未传维持原判定，向后兼容。 */
+  var SHAN_GONG = {
+    '壬': 11, '子': 0, '癸': 0, '丑': 1, '艮': 1, '寅': 2, '甲': 2, '卯': 3, '乙': 3,
+    '辰': 4, '巽': 4, '巳': 5, '丙': 5, '午': 6, '丁': 6, '未': 7, '坤': 7, '申': 8,
+    '庚': 8, '酉': 9, '辛': 9, '戌': 10, '乾': 10, '亥': 11
+  };
+  var SHAN24_H = ['壬', '子', '癸', '丑', '艮', '寅', '甲', '卯', '乙', '辰', '巽', '巳',
+    '丙', '午', '丁', '未', '坤', '申', '庚', '酉', '辛', '戌', '乾', '亥'];
+  function gongOf(v) {
+    if (v == null) return null;
+    if (typeof v === 'number' && v >= 0 && v <= 11) return v;
+    return SHAN_GONG[v] != null ? SHAN_GONG[v] : null;
+  }
+  function analyzeHours(info, zmList, opts) {
     if (!info || !info.gz || !info.gz.day) return [];
+    opts = opts || {};
     var dG = info.gz.day.gan, dZ = info.gz.day.zhi;
     var people = (zmList || []).filter(function (p) { return p && p.yearZhi != null; });
+    var shanGong = gongOf(opts.shan), longGong = gongOf(opts.long);
+    var tgPeople = people.slice();
+    if (opts.mainZhi != null && !tgPeople.some(function (p) { return p.yearZhi === opts.mainZhi; })) {
+      tgPeople.push({ name: '主命', yearZhi: opts.mainZhi });
+    }
     var out = [];
     for (var z = 0; z < 12; z++) {
       var hg = C.hourGanZhi(dG, z);
@@ -592,6 +630,36 @@
       if (mod(z - dZ, 12) === 6) {
         adj -= 10;
         notes.push('时支' + ZHI[z] + '冲日支' + ZHI[dZ] + '，破日，宜避');
+      }
+      if (shanGong != null && mod(z - shanGong, 12) === 6) {
+        adj -= 12;
+        notes.push('时冲山：时支' + ZHI[z] + '冲坐山' + (typeof opts.shan === 'string' ? opts.shan : ZHI[shanGong]) + '，书云忌「冲龙冲山冲命」，此为时冲，宜避');
+      }
+      if (longGong != null && mod(z - longGong, 12) === 6) {
+        adj -= 12;
+        notes.push('时冲龙：时支' + ZHI[z] + '冲来龙' + (typeof opts.long === 'string' ? opts.long : ZHI[longGong]) + '，宜避');
+      }
+      tgPeople.forEach(function (p) {
+        if (TIANGGANG[p.yearZhi] !== z) return;
+        var tgSet = [2, 6, 10, 0, 4, 8].indexOf(p.yearZhi) >= 0 ? ['甲', '乙', '庚', '辛'] : ['丙', '丁', '壬', '癸'];
+        var si = typeof opts.shan === 'string' ? SHAN24_H.indexOf(opts.shan) : -1;
+        var xiang = si >= 0 ? SHAN24_H[(si + 12) % 24] : '';
+        var shanFan = si >= 0 && (tgSet.indexOf(opts.shan) >= 0 || tgSet.indexOf(xiang) >= 0);
+        if (si >= 0 && !shanFan) return; // 非所忌四向，协纪「犯忌支不忌」
+        adj -= shanFan ? 12 : 6;
+        notes.push('时犯天罡：' + (p.name || '主命') + ZHI[p.yearZhi] + '年忌' + ZHI[z] + '时'
+          + (shanFan ? '，坐' + opts.shan + '山向' + xiang + '在所忌' + tgSet.join('') + '四向内，二者俱犯' : '（未核山向，待核）')
+          + '，协纪卷33「天罡四煞……吉不能制」，宜避');
+      });
+      if (opts.mainGan != null && opts.mainGan !== dG) {
+        if (GUIREN[opts.mainGan] && GUIREN[opts.mainGan].indexOf(z) >= 0) {
+          adj += 8;
+          notes.push('主命贵人时：主命年干' + GAN[opts.mainGan] + '之天乙贵人在' + ZHI[z] + '，吉时');
+        }
+        if (LU[opts.mainGan] === z) {
+          adj += 6;
+          notes.push('主命禄时：主命年干' + GAN[opts.mainGan] + '之禄在' + ZHI[z] + '，吉时');
+        }
       }
       var score = Math.max(0, Math.min(100, 60 + adj));
       out.push({

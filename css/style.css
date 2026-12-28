@@ -1895,7 +1895,7 @@ p,li,td,th { overflow-wrap:break-word; }
 }
 @media print { .site-foot { display:none; } }
 
-/* ---- v11：时辰层 / 分享卡 / 速查搜索 / 打印抽屉 ---- */
+/* ---- v11：时辰层 / 速查搜索 / 打印抽屉 ---- */
 .hour.best { border-color: var(--cinnabar-2); background: #fdf3ec; box-shadow: inset 0 0 0 1px var(--cinnabar-2); }
 .hour.best .h-level { color: var(--cinnabar); font-weight: 700; }
 .hour .h-score { font-size: 10px; color: var(--ink-3); letter-spacing: 0; }

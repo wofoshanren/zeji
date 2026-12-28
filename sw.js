@@ -1,10 +1,10 @@
 /* 择吉一本通 service worker：缓存静态资源，离线可用。发版改 CACHE 版本号。 */
-var CACHE = 'zeji-v131';
+var CACHE = 'zeji-v132';
 var ASSETS = [
   './', './index.html', './manifest.json', './icon.svg',
-  './css/style.css?v=131',
-  './js/calendar.js?v=131', './js/zuoshan.js?v=131', './js/zhuming.js?v=131',
-  './js/shensha.js?v=131', './js/events.js?v=131', './js/app.js?v=131'
+  './css/style.css?v=132',
+  './js/calendar.js?v=132', './js/zuoshan.js?v=132', './js/zhuming.js?v=132',
+  './js/shensha.js?v=132', './js/events.js?v=132', './js/app.js?v=132'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); })

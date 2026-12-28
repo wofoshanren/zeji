@@ -3,7 +3,7 @@
  * ============================================================ */
 (function () {
   'use strict';
-  var APP_VERSION = 'v13.1 · 2026-12-28'; /* 与 index.html 资源 ?v=131、页脚同步 */
+  var APP_VERSION = 'v13.2 · 2026-12-28'; /* 与 index.html 资源 ?v=132、页脚同步 */
 
   var C = window.ZeCalendar, S = window.ZeShensha, E = window.ZeEvents,
       Z = window.ZeZhuming, Q = window.ZeZuoshan;
@@ -1572,7 +1572,6 @@
       var fav = isFav(ymd(info));
       nav.innerHTML = '<button type="button" class="dv-star' + (fav ? ' on' : '') + '" data-favdraw="1"'
         + ' title="' + (fav ? '移出候选' : '加入候选') + '" aria-pressed="' + fav + '">' + (fav ? '★' : '☆') + '</button>'
-        + '<button type="button" class="dv-print" data-dvshare="1" title="生成日课分享卡图片">分享卡</button>'
         + '<button type="button" class="dv-print" data-dvprint="1" title="只打印这一日的日课单">打印此课</button>'
         + '<button type="button" class="dv-btn" data-dv="-1"' + (idx <= 0 ? ' disabled' : '') + ' aria-label="前一日">‹</button>'
         + '<span class="dv-pos">' + (idx + 1) + ' / ' + state.lastResults.length + '</span>'
@@ -1888,7 +1887,7 @@
     setTimeout(done, 5000);   // 兜底：个别浏览器不派发 afterprint
   }
 
-  /* ---------------- v11：分享卡 / 收藏导出 / 速查搜索 ---------------- */
+  /* ---------------- v11：收藏导出 / 速查搜索 ---------------- */
   function downloadBlob(blob, filename) {
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -1896,77 +1895,6 @@
     document.body.appendChild(a);
     a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 400);
-  }
-
-  /* 日课分享卡：canvas 绘 1080×1350 PNG（日期干支农历、事项、评分、吉神凶煞摘要、站名） */
-  function drawShareCard(r) {
-    var info = r.info, ss = r.ss, sc = r.sc, ev = E.BY_ID[state.eventId];
-    var cv = document.createElement('canvas');
-    cv.width = 1080; cv.height = 1350;
-    var x = cv.getContext('2d');
-    var SERIF = '"Noto Serif SC","Songti SC","SimSun",serif';
-    x.fillStyle = '#f7f1e3'; x.fillRect(0, 0, 1080, 1350);
-    x.strokeStyle = '#8c2b22'; x.lineWidth = 6; x.strokeRect(36, 36, 1008, 1278);
-    x.strokeStyle = '#c9b48a'; x.lineWidth = 2; x.strokeRect(54, 54, 972, 1242);
-    // 印章
-    x.fillStyle = '#8c2b22'; x.fillRect(880, 96, 104, 104);
-    x.fillStyle = '#fff8ef'; x.font = '72px ' + SERIF; x.textAlign = 'center';
-    x.fillText('擇', 932, 172);
-    x.textAlign = 'left'; x.fillStyle = '#3a3428';
-    x.font = '44px ' + SERIF; x.fillText('择吉一本通', 96, 140);
-    x.font = '28px ' + SERIF; x.fillStyle = '#857d6c';
-    x.fillText('正五行择日推演', 96, 186);
-    // 事项与日期
-    x.fillStyle = '#8c2b22'; x.font = 'bold 64px ' + SERIF;
-    x.fillText('为「' + ev.name + '」择日', 96, 310);
-    x.fillStyle = '#3a3428'; x.font = 'bold 92px ' + SERIF;
-    x.fillText(info.y + '年' + info.m + '月' + info.d + '日', 96, 440);
-    x.font = '40px ' + SERIF; x.fillStyle = '#5c5546';
-    x.fillText('星期' + WEEK[info.weekday] + '　农历' + info.lunar.monthName + info.lunar.dayName, 96, 510);
-    x.fillText(info.gz.year.name + '年　' + info.gz.month.name + '月　' + info.gz.day.name + '日', 96, 572);
-    x.fillText('建除' + info.jianchu.name + '日　' + info.huanghei.name
-      + (info.huanghei.isHuang ? '（黄道）' : '（黑道）') + '　冲' + info.chong.chongAnimal + '煞' + info.chong.sha, 96, 634);
-    // 评分
-    x.beginPath(); x.arc(220, 800, 104, 0, Math.PI * 2);
-    x.strokeStyle = '#e8dfcc'; x.lineWidth = 14; x.stroke();
-    x.beginPath(); x.arc(220, 800, 104, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * sc.score / 100);
-    x.strokeStyle = sc.grade >= 4 ? '#8c2b22' : '#a88445'; x.stroke();
-    x.textAlign = 'center'; x.fillStyle = '#3a3428'; x.font = 'bold 84px ' + SERIF;
-    x.fillText(String(sc.score), 220, 830);
-    x.font = '28px ' + SERIF; x.fillStyle = '#857d6c'; x.fillText('分', 220, 872);
-    x.textAlign = 'left'; x.fillStyle = '#8c2b22'; x.font = 'bold 72px ' + SERIF;
-    x.fillText(sc.label, 400, 790);
-    x.font = '32px ' + SERIF; x.fillStyle = '#5c5546';
-    var topReasons = sc.reasons.slice(0, 3).map(function (t) { return t.k; }).join('　');
-    x.fillText(topReasons, 400, 852);
-    // 吉神凶煞摘要（自动换行）
-    function wrap(label, names, y, color) {
-      x.fillStyle = color; x.font = 'bold 34px ' + SERIF;
-      x.fillText(label, 96, y);
-      x.fillStyle = '#3a3428'; x.font = '34px ' + SERIF;
-      var text = names.length ? names.join('、') : '（无）', line = '', ly = y;
-      for (var i = 0; i < text.length; i++) {
-        if (x.measureText(line + text[i]).width > 740 && line) {
-          x.fillText(line, 240, ly); ly += 50; line = '';
-        }
-        line += text[i];
-      }
-      if (line) x.fillText(line, 240, ly);
-      return ly + 70;
-    }
-    var yy = wrap('吉神', ss.lucky.map(function (o) { return o.name; }), 1010, '#4a6b4f');
-    yy = wrap('凶煞', ss.unlucky.map(function (o) { return o.name; }), yy, '#8c2b22');
-    if (sc.veto.length) {
-      x.fillStyle = '#8c2b22'; x.font = 'bold 32px ' + SERIF;
-      x.fillText('犯忌：' + sc.veto.join('、'), 96, yy);
-    }
-    x.fillStyle = '#857d6c'; x.font = '26px ' + SERIF; x.textAlign = 'center';
-    x.fillText('wofoshanren.github.io/zeji　·　评分依《择吉一本通》量化，仅供参看', 540, 1262);
-    if (cv.toBlob) {
-      cv.toBlob(function (b) {
-        if (b) downloadBlob(b, '择日-' + ev.name + '-' + ymd(info) + '.png');
-      }, 'image/png');
-    }
   }
 
   /* 收藏日导出 .ics（全部事项收藏，全天事件，可导入手机日历） */
@@ -2820,7 +2748,6 @@
         return;
       }
       if (e.target.closest('[data-dvprint]')) { printDay(); return; }
-      if (e.target.closest('[data-dvshare]')) { var sr = state.lastResults[state.drawerIdx]; if (sr) drawShareCard(sr); return; }
       var b = e.target.closest('[data-dv]');
       if (!b || b.disabled) return;
       stepDrawer(+b.dataset.dv);

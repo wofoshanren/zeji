@@ -8,7 +8,7 @@
  *   书页 5：「坐山原不可克制，可克则克倒坐山矣」「山头有杀，只可用化解而不可用制」。
  *   书页 7：「其余各山最忌支冲，灾忌天干克山」「四墓之山，不冲则不开」（辰戌丑未一字冲无忌，冲多则破）。
  *   书页 5 例：「亥龙作亥山巳向，只用酉丑金局以生亥龙就行，加巳字则冲破亥山」。
- *   入宅页：「新建以房子坐向和家主年命为核心」「不要冲坐山、不要犯山家三煞」「日课助旺坐山」。
+ *   入宅页：「新建以房子坐向和家主年命为核心」「不要冲坐山、不犯山家三煞」「日课助旺坐山」。
  */
 (function (global) {
   var C = global.ZeCalendar;
@@ -117,18 +117,21 @@
     if (chongList.length) {
       if (mu) {
         var hasYearChong = chongList.some(function (p) { return p.l === '年'; });
-        if (hasYearChong) {
+        if (chongList.length >= 2) {
+          // 先判重冲（含年冲在内）：冲支愈多罚愈重，两冲扣 18、三冲扣 24 并否决
+          var cw = 18 + (chongList.length - 2) * 6;
+          adj -= cw;
+          veto.push('四墓重冲');
+          hits.push({
+            t: 'bad', k: '四墓重冲', w: cw,
+            d: '辰戌丑未之山「不冲则不开」，然「冲多则破」，今见 ' + chongList.length + ' 支相冲'
+              + (hasYearChong ? '（含太岁岁冲）' : '') + '。'
+          });
+        } else if (hasYearChong) {
           adj -= 12;
           hits.push({
             t: 'bad', k: '四墓岁冲', w: 12,
             d: '辰戌丑未山遇年支（太岁）相冲，书云「如果是岁冲（破）也凶」。'
-          });
-        } else if (chongList.length >= 2) {
-          adj -= 18;
-          veto.push('四墓重冲');
-          hits.push({
-            t: 'bad', k: '四墓重冲', w: 18,
-            d: '辰戌丑未之山「不冲则不开」，然「冲多则破」，今见 ' + chongList.length + ' 支相冲。'
           });
         } else {
           adj += 4;
@@ -208,7 +211,7 @@
       var n = 0;
       g.zhi.forEach(function (z) {
         if (z === chong) return;                 // 书云「加巳字则冲破亥山」，冲山之字不可用
-        ps.forEach(function (p) { if (p.gz.zhi === z) n++; });
+        if (ps.some(function (p) { return p.gz.zhi === z; })) n++; // 按不同支计数，同支重复不叠计
       });
       if (!n) return;
       var bu = n >= 2 ? 12 : 4;                  // 三合两字即成半合
@@ -225,8 +228,9 @@
 
     /* ---- 五、化解：三奇、二德、贵人禄马到山（只可化解，不可硬克） ---- */
     var hua = 0, why = [];
-    var qi = 0;
-    ps.forEach(function (p) { if ([1, 2, 3].indexOf(p.gz.gan) >= 0) qi++; });
+    var qiSet = {};
+    ps.forEach(function (p) { if ([1, 2, 3].indexOf(p.gz.gan) >= 0) qiSet[p.gz.gan] = 1; });
+    var qi = Object.keys(qiSet).length; // 按不同干计数：乙丙丁三干俱全方称三奇全，同干重复不叠计
     if (qi >= 3) { hua += 8; why.push('三奇全（乙丙丁）'); }
     else if (qi === 2) { hua += 4; why.push('三奇得二'); }
     else if (qi === 1) { hua += 2; why.push('三奇得一'); }
@@ -239,10 +243,18 @@
       if (de.length) { hua += 6; why.push(de.join('、')); }
     }
 
-    var dg = info.gz.day.gan;
-    if ((GUIREN[dg] || []).indexOf(gong) >= 0) { hua += 6; why.push('天乙贵人到山'); }
-    if (LU[dg] === gong) { hua += 5; why.push('禄到山'); }
-    if (yimaOf(dz) === gong) { hua += 5; why.push('驿马到山'); }
+    /* 贵人禄马到山：协纪卷33「用禄马贵人则乾与亥同，坤与申同，艮与寅同，巽与巳同」，
+       四维山以同宫支判到山（冲山仍以原宫论）。起例以岁干与主命年干双查（岁禄马贵人/
+       本命禄马贵人），不用日干；opts.mainGan/mainZhi 由调用方传主命年干支，未传则只查岁干。 */
+    var DAO = { '乾': 11, '坤': 8, '艮': 2, '巽': 5 };
+    var daoZhi = DAO[shan] != null ? DAO[shan] : gong;
+    var ganList = [info.gz.year.gan];
+    if (opts.mainGan != null && ganList.indexOf(opts.mainGan) < 0) ganList.push(opts.mainGan);
+    if (ganList.some(function (g) { return (GUIREN[g] || []).indexOf(daoZhi) >= 0; })) { hua += 6; why.push('天乙贵人到山'); }
+    if (ganList.some(function (g) { return LU[g] === daoZhi; })) { hua += 5; why.push('禄到山'); }
+    var maList = [yimaOf(info.gz.year.zhi)];
+    if (opts.mainZhi != null) maList.push(yimaOf(opts.mainZhi));
+    if (maList.indexOf(daoZhi) >= 0) { hua += 3; why.push('驿马到山'); }
 
     if (hua) {
       adj += hua;
@@ -257,12 +269,37 @@
     var yS = sanShaOf(info.gz.year.zhi);
     var mS = sanShaOf(info.monthZhi);
     if (yS.indexOf(gong) >= 0) {
-      adj -= 10;
+      // 协纪卷34：「坐三煞向太岁，此不能制者也，不可犯也」「三煞可向不可坐，不易之论」
+      adj -= 20;
+      veto.push('坐山犯年三煞');
       hits.push({
-        t: 'bad', k: '年三煞', w: 10,
-        d: '本年三煞在' + yS.map(function (z) { return C.ZHI[z]; }).join('') + '方，坐山犯之。书云「不要犯山家三煞」，不可轻犯。'
+        t: 'bad', k: '年三煞坐山', w: 20,
+        d: '本年三煞在' + yS.map(function (z) { return C.ZHI[z]; }).join('') + '方，坐山犯之。协纪卷34云「坐三煞……不能制者也，不可犯也」，化解不抵。'
       });
-      notes.push('本年坐山犯三煞，宜另择年份，或以三奇、二德、贵人禄马化解。');
+      notes.push('本年坐山犯三煞，协纪谓不能制，宜另择年份或坐向。');
+    }
+    /* 龙家三煞（原书 p142-143「三字全忌、单字不忌」）：以坐山宫三合定三煞方，
+       日课年月日三支全犯方忌，单字不忌。与年家坐煞非一事，分开判。 */
+    var longSha = sanShaOf(gong);
+    var psZhi = ps.map(function (pp) { return pp.gz.zhi; });
+    if (longSha.every(function (z) { return psZhi.indexOf(z) >= 0; })) {
+      adj -= 12;
+      veto.push('龙家三煞三字全犯');
+      hits.push({
+        t: 'bad', k: '龙家三煞', w: 12,
+        d: '坐山' + shan + '之三煞方' + longSha.map(function (z) { return C.ZHI[z]; }).join('')
+          + '三字全见于日课年月日三柱，原书云「三字全忌、单字不忌」。'
+      });
+    }
+    /* 向犯太岁：协纪卷34「太岁可坐不可向，三煞可向不可坐」 */
+    var xiangGong = (gong + 6) % 12;
+    if (xiangGong === info.gz.year.zhi) {
+      adj -= 8;
+      hits.push({
+        t: 'bad', k: '向犯太岁', w: 8,
+        d: '朝向' + xiangOf(shan) + '正当太岁' + C.ZHI[info.gz.year.zhi] + '方，协纪卷34云「太岁可坐不可向」。'
+      });
+      notes.push('本年向犯太岁，宜另择年份。');
     }
     if (mS.indexOf(gong) >= 0) {
       adj -= 5;
@@ -335,7 +372,17 @@
       if (p.l === '日') veto.push('日支冲来龙');
     });
 
-    // 2. 五行局补龙（旺局、相局、财局为吉；泄局、煞局为凶；吉中反凶另判）
+    /* 2. 补龙定局：按协纪卷33五类龙逐类定局，不用通用生克推。
+       水龙旺水局、相金局、财火局、泄木局、煞土局；木/火/金类推（金龙印局为辰戌丑未土局）；
+       土龙（艮坤辰戌丑未）与水同生旺墓：申子辰为旺局上吉、寅午戌印局亦吉、金局泄、木局克皆凶。 */
+    var JU = SANHE.concat([{ name: '土', zhi: [4, 10, 1, 7] }]);   // 辰戌丑未土局
+    var ROLE = {
+      '水': { '水': '旺局', '金': '相局', '火': '财局', '木': '泄局', '土': '煞局' },
+      '木': { '木': '旺局', '水': '相局', '土': '财局', '火': '泄局', '金': '煞局' },
+      '火': { '火': '旺局', '木': '相局', '金': '财局', '土': '泄局', '水': '煞局' },
+      '金': { '金': '旺局', '土': '相局', '木': '财局', '水': '泄局', '火': '煞局' },
+      '土': { '水': '旺局', '火': '相局', '金': '泄局', '木': '煞局' }
+    };
     // 书 p124-125「吉中反凶」禁用表：{ 龙山: [禁用局五行...] }
     var FAN_XIONG = {
       '子': ['火'], '癸': ['火'], '壬': ['火'], '丑': ['火'], '亥': ['金', '火'],
@@ -349,16 +396,13 @@
     };
     var hasChong = ps.some(function (p) { return p.gz.zhi === chong; });
     var bestGood = null;
-    SANHE.forEach(function (g) {
+    JU.forEach(function (g) {
       var n = 0;
-      ps.forEach(function (p) { if (g.zhi.indexOf(p.gz.zhi) >= 0) n++; });
-      if (n < 2) return; // 至少半合（2支）成局
-      var role = '';
-      if (g.name === wx) role = '旺局';
-      else if (SHENG[g.name] === wx) role = '相局';
-      else if (KE[wx] === g.name) role = '财局';
-      else if (SHENG[wx] === g.name) role = '泄局';
-      else if (KE[g.name] === wx) role = '煞局';
+      g.zhi.forEach(function (z) {
+        if (ps.some(function (p) { return p.gz.zhi === z; })) n++; // 按不同支计数，同支重复不成局
+      });
+      if (n < 2) return; // 至少半合（2支）成局，协纪「三合字不必全，二字亦可」
+      var role = (ROLE[wx] || {})[g.name] || '';
 
       var isFanXiong = (FAN_XIONG[longShan] || []).indexOf(g.name) >= 0;
       var isChongOnly = (CHONG_ONLY_JU[longShan] || []).indexOf(g.name) >= 0;
@@ -381,7 +425,7 @@
         adj -= sw;
         hits.push({
           t: 'bad', k: '龙犯' + role, w: sw,
-          d: '日课呈' + g.name + '局（' + n + '支），为' + longShan + '龙（' + wx + '）之' + role + '，书云「皆应当禁用」。'
+          d: '日课呈' + g.name + '局（' + n + '支），为' + longShan + '龙（' + wx + '）之' + role + '，协纪云泄、克之局皆凶。'
         });
         if (role === '煞局' && n >= 3) veto.push('龙犯克煞局');
       }
@@ -390,11 +434,35 @@
       adj += bestGood.w;
       hits.push({
         t: 'good', k: '补龙·' + bestGood.role, w: bestGood.w,
-        d: longShan + '龙（' + wx + '）得' + bestGood.ju + '局' + bestGood.role + '（' + bestGood.n + '支），书云「补龙吉格有：旺局、相局和财局」。'
+        d: longShan + '龙（' + wx + '）得' + bestGood.ju + '局' + bestGood.role + '（' + bestGood.n + '支），协纪卷33补龙以旺局上吉、相（印）局亦吉、财局次之。'
       });
     }
 
-    adj = Math.max(-28, Math.min(18, Math.round(adj)));
+    /* 3. 补龙余格（协纪卷33：四长生、四临官、临官帝旺、一气、月令旺衰；简单可判版）
+       长生/临官支按龙五行阳干取：水申/亥、木亥/寅、火寅/巳、金巳/申、土申/巳（水土同宫）。
+       注：协纪四柱八字法，本站判年月日三柱，时柱未入成局（凡例明示）。 */
+    var CS = { '水': 8, '木': 11, '火': 2, '金': 5, '土': 8 };
+    var LG = { '水': 11, '木': 2, '火': 5, '金': 8, '土': 5 };
+    var csN = ps.filter(function (p) { return p.gz.zhi === CS[wx]; }).length;
+    var lgN = ps.filter(function (p) { return p.gz.zhi === LG[wx]; }).length;
+    if (csN >= 2) { adj += 6; hits.push({ t: 'good', k: '四长生补龙', w: 6, d: '日课地支' + C.ZHI[CS[wx]] + '（' + wx + '龙长生）' + csN + '见，协纪四长生格补龙。' }); }
+    else if (csN === 1) { adj += 3; hits.push({ t: 'good', k: '长生补龙', w: 3, d: '日课地支见' + wx + '龙长生' + C.ZHI[CS[wx]] + '，助龙气。' }); }
+    if (lgN >= 2) { adj += 6; hits.push({ t: 'good', k: '四临官补龙', w: 6, d: '日课地支' + C.ZHI[LG[wx]] + '（' + wx + '龙临官）' + lgN + '见，协纪四临官格补龙。' }); }
+    else if (lgN === 1) { adj += 3; hits.push({ t: 'good', k: '临官补龙', w: 3, d: '日课地支见' + wx + '龙临官' + C.ZHI[LG[wx]] + '，助龙气。' }); }
+    var zhiSet = {}, ganSet = {};
+    ps.forEach(function (p) { zhiSet[p.gz.zhi] = 1; ganSet[p.gz.gan] = 1; });
+    if (Object.keys(zhiSet).length === 1) { adj += 8; hits.push({ t: 'good', k: '地支一气', w: 8, d: '日课年月日三支同为' + C.ZHI[ps[0].gz.zhi] + '，协纪地支一气格。' }); }
+    else if (Object.keys(ganSet).length === 1) { adj += 6; hits.push({ t: 'good', k: '天干一气', w: 6, d: '日课年月日三干同为' + C.GAN[ps[0].gz.gan] + '，协纪天干一气格。' }); }
+    /* 月令旺衰：协纪「龙气衰旺全看月令，必于三合月或临官月墓月」 */
+    var mz = info.gz.month.zhi;
+    var wangJu = JU.filter(function (g) { return (ROLE[wx] || {})[g.name] === '旺局'; })[0];
+    if (wangJu && wangJu.zhi.indexOf(mz) >= 0 || mz === LG[wx]) {
+      adj += 4; hits.push({ t: 'good', k: '月令旺龙', w: 4, d: '月支' + C.ZHI[mz] + '为' + wx + '龙旺局/临官之月，协纪云「龙气衰旺全看月令」。' });
+    } else if (KE[C.ZHI_WUXING ? C.ZHI_WUXING[mz] : ''] === wx) {
+      adj -= 4; hits.push({ t: 'bad', k: '月令克龙', w: 4, d: '月支' + C.ZHI[mz] + '五行克' + wx + '龙，月令衰龙。' });
+    }
+
+    adj = Math.max(-28, Math.min(24, Math.round(adj)));
     return { longShan: longShan, gong: gong, gongName: C.ZHI[gong], wx: wx, hits: hits, veto: veto, adj: adj };
   }
 

@@ -58,22 +58,31 @@
   }
 
   /* ---------- 农历 ---------- */
-  function leapMonth(y) { return lunarInfo[y - 1900] & 0xf; }
+  /* 农历数据仅 1900–2100 年；越界或非整数一律返回 0/null，不编造结果 */
+  function isInt(n) { return typeof n === 'number' && isFinite(n) && Math.floor(n) === n; }
+  function validLunarYear(y) { return isInt(y) && y >= 1900 && y <= 2100; }
+  function leapMonth(y) { return validLunarYear(y) ? (lunarInfo[y - 1900] & 0xf) : 0; }
   function leapDays(y) { return leapMonth(y) ? ((lunarInfo[y - 1900] & 0x10000) ? 30 : 29) : 0; }
-  function monthDays(y, m) { return (lunarInfo[y - 1900] & (0x10000 >> m)) ? 30 : 29; }
+  function monthDays(y, m) {
+    if (!validLunarYear(y) || !isInt(m) || m < 1 || m > 12) return 0;
+    return (lunarInfo[y - 1900] & (0x10000 >> m)) ? 30 : 29;
+  }
   function lYearDays(y) {
+    if (!validLunarYear(y)) return 0;
     var i, sum = 348;
     for (i = 0x8000; i > 0x8; i >>= 1) sum += (lunarInfo[y - 1900] & i) ? 1 : 0;
     return sum + leapDays(y);
   }
 
   var LUNAR_BASE = jdn(1900, 1, 31); // 1900 年正月初一
+  var LUNAR_MAX = jdn(2100, 12, 31); // 本站历法上限，逾此农历返回 null
 
   var MONTH_CN = ['正', '二', '三', '四', '五', '六', '七', '八', '九', '十', '冬', '腊'];
   var DAY_CN_TEN = ['初', '十', '廿', '三'];
   var DAY_CN_NUM = ['十', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
 
   function lunarDayName(d) {
+    if (!isInt(d) || d < 1 || d > 30) return '';
     if (d === 10) return '初十';
     if (d === 20) return '二十';
     if (d === 30) return '三十';
@@ -82,7 +91,7 @@
 
   /* 农历 → 儒略日（供主命以农历生日录入时换算） */
   function fromLunar(y, m, d, isLeap) {
-    if (y < 1900 || y > 2100 || m < 1 || m > 12) return null;
+    if (!validLunarYear(y) || !isInt(m) || !isInt(d) || m < 1 || m > 12) return null;
     var leap = leapMonth(y);
     if (isLeap && leap !== m) return null;                 // 该年此月无闰
     var dim = isLeap ? leapDays(y) : monthDays(y, m);
@@ -98,8 +107,8 @@
   }
 
   function toLunar(j) {
+    if (!isInt(j) || j < LUNAR_BASE || j > LUNAR_MAX) return null;
     var offset = j - LUNAR_BASE;
-    if (offset < 0) return null;
     var year, temp = 0, i;
     for (year = 1900; year < 2101 && offset > 0; year++) {
       temp = lYearDays(year);
@@ -130,18 +139,72 @@
     };
   }
 
-  /* ---------- 太阳视黄经（Meeus 简化算法，精度约 0.01°） ---------- */
-  function sunLongitude(jd) {
-    var T = (jd - 2451545.0) / 36525;
-    var L0 = 280.46646 + 36000.76983 * T + 0.0003032 * T * T;
-    var M = (357.52911 + 35999.05029 * T - 0.0001537 * T * T) * Math.PI / 180;
-    var C = (1.914602 - 0.004817 * T - 0.000014 * T * T) * Math.sin(M)
-      + (0.019993 - 0.000101 * T) * Math.sin(2 * M)
-      + 0.000289 * Math.sin(3 * M);
-    var trueLong = L0 + C;
-    var omega = (125.04 - 1934.136 * T) * Math.PI / 180;
-    var lambda = trueLong - 0.00569 - 0.00478 * Math.sin(omega);
-    return mod(lambda, 360);
+  /* ---------- 太阳视黄经（高精度，v10） ----------
+     地球日心黄经用 VSOP87 截断级数（Meeus《Astronomical Algorithms》
+     附录 III，A 单位 1e-8 rad，tau 为儒略千年），加章动（黄经章动
+     Meeus 简化式）与光行差（-20.4898"/R）得太阳视黄经；交节时刻以
+     TT 求解、经 ΔT（Espenak 多项式）换算 UT 再转北京时间。
+     实测对紫金山公布值：2026 立春 04:02、惊蛰 21:59、清明 02:40、
+     立夏 19:49、冬至 04:50 逐分吻合，1950 谷雨 4-20 23:59（旧算法
+     错判 4-21）；1980 立春 00:10（公布 00:09，差 1 分）。 */
+  var VSOP_L = [
+    [[175347046,0,0],[3341656,4.6692568,6283.07585],[34894,4.6261,12566.1517],[3497,2.7441,5753.3849],[3418,2.8289,3.5231],[3136,3.6277,77713.7715],[2676,4.4181,7860.4194],[2343,6.1352,3930.2097],[1320,0.7425,11506.7698],[1273,2.0371,529.691],[1199,1.1096,1577.3435],[990,5.233,5884.927],[902,2.045,26.298],[857,3.508,398.149],[780,1.179,5223.694],[753,2.533,5507.553],[505,4.583,18849.228],[492,4.205,775.523],[357,2.92,0.067],[317,5.849,11790.629],[284,1.899,796.298],[271,0.315,10977.079],[243,0.345,5486.778],[206,4.806,2544.314],[205,1.869,5573.143],[202,2.458,6069.777],[156,0.833,213.299],[132,3.411,2942.463],[126,1.083,20.775],[115,0.645,0.98],[103,0.636,4694.003],[102,0.976,15720.839],[102,4.267,7.114],[99,6.21,2146.17],[98,0.68,155.42],[86,5.98,161000.69],[85,1.3,6275.96],[85,3.67,71430.7],[80,1.81,17260.15],[79,3.04,12036.46],[75,1.76,5088.63],[74,3.5,3154.69],[74,4.68,801.82],[72,0.18,9437.76],[68,1.82,7084.9],[67,2.78,6286.6],[67,4.39,14143.5],[66,3.47,6279.55],[64,0.4,12139.55],[64,2.65,1748.02],[63,6.67,5856.48],[63,1.25,1194.45],[63,2.83,4690.48],[62,3.26,553.57],[61,1.15,6283.08]],
+    [[628331966747,0,0],[206059,2.678235,6283.07585],[4303,2.6351,12566.1517],[425,1.59,3.523],[119,5.796,26.298],[109,2.966,1577.344],[93,2.59,18849.23],[72,1.14,529.69],[68,1.87,398.15],[67,4.41,5507.55],[59,2.89,5223.69],[56,2.17,155.42],[45,0.4,796.3],[36,0.47,775.52],[29,2.65,7.11],[21,5.34,0.98],[19,1.85,5486.78],[19,4.97,213.3],[17,2.99,6275.96],[16,0.03,2544.31],[16,1.43,2146.17],[15,1.21,10977.08],[12,2.83,1748.02],[12,3.26,5088.63],[12,5.27,1194.45],[12,2.08,4694],[11,0.77,553.57],[10,1.3,6286.6],[10,4.24,1349.87],[9,2.7,242.73],[9,5.64,951.72],[8,5.3,2352.87],[6,2.65,9437.76],[6,4.67,4690.48]],
+    [[52919,0,0],[8720,1.0721,6283.0758],[309,0.867,12566.152],[27,0.05,3.52],[16,5.19,26.3],[16,3.68,155.42],[10,0.76,18849.23],[9,2.06,77713.77],[7,0.83,775.52],[5,4.66,1577.34],[4,1.03,7.11],[4,3.44,5573.14],[3,5.14,796.3],[3,6.05,5507.55],[3,1.19,242.73],[3,6.12,529.69],[3,0.31,398.15],[3,2.28,553.57],[2,4.38,5223.69],[2,3.75,0.98]],
+    [[289,5.844,6283.076],[35,0,0],[17,5.49,12566.15],[3,5.2,155.42],[1,4.72,3.52],[1,5.3,18849.23],[1,5.97,242.73]],
+    [[114,3.142,0],[8,4.13,6283.08],[1,3.84,12566.15]],
+    [[1,3.14,0]]
+  ];
+  function vsopSeries(tab, tau) {
+    var s = 0;
+    for (var i = 0; i < tab.length; i++) s += tab[i][0] * Math.cos(tab[i][1] + tab[i][2] * tau);
+    return s;
+  }
+  /* 太阳视黄经（度），jdTT 为 TT 儒略日 */
+  function sunLongitude(jdTT) {
+    var tau = (jdTT - 2451545.0) / 365250;
+    var L = (vsopSeries(VSOP_L[0], tau)
+      + tau * (vsopSeries(VSOP_L[1], tau)
+      + tau * (vsopSeries(VSOP_L[2], tau)
+      + tau * (vsopSeries(VSOP_L[3], tau)
+      + tau * (vsopSeries(VSOP_L[4], tau)
+      + tau * vsopSeries(VSOP_L[5], tau)))))) / 1e8;   // 地球日心黄经 rad
+    var lon = L * 180 / Math.PI + 180;                  // 太阳地心黄经（平分点）
+    var T = (jdTT - 2451545.0) / 36525;
+    var om = (125.04452 - 1934.136261 * T) * Math.PI / 180;
+    var Ls = (280.4665 + 36000.7698 * T) * Math.PI / 180;
+    var Lm = (218.3165 + 481267.8813 * T) * Math.PI / 180;
+    var dpsi = (-17.20 * Math.sin(om) - 1.32 * Math.sin(2 * Ls)
+      - 0.23 * Math.sin(2 * Lm) + 0.21 * Math.sin(2 * om)) / 3600;  // 章动
+    var M = (357.52911 + 35999.05029 * T) * Math.PI / 180;
+    var e = 0.016708634 - 0.000042037 * T;
+    var nu = M + (1.914602 - 0.004817 * T) * Math.sin(M) * Math.PI / 180;
+    var R = 1.000001018 * (1 - e * e) / (1 + e * Math.cos(nu));     // 日地距离 AU
+    var aber = (-20.4898 / R) / 3600;                                // 光行差
+    return mod(lon + dpsi + aber, 360);
+  }
+
+  /* ΔT = TT - UT（秒），Espenak & Meeus 多项式（NASA/GSFC） */
+  function deltaT(year) {
+    var t, u;
+    if (year < 1900) { t = year - 1860; return 7.62 + 0.5737 * t - 0.251754 * t * t + 0.01680668 * t * t * t - 0.0004473624 * Math.pow(t, 4) + Math.pow(t, 5) / 233174; }
+    if (year < 1920) { t = year - 1900; return -2.79 + 1.494119 * t - 0.0598939 * t * t + 0.0061966 * t * t * t - 0.000197 * Math.pow(t, 4); }
+    if (year < 1941) { t = year - 1920; return 21.20 + 0.84493 * t - 0.076100 * t * t + 0.0020936 * t * t * t; }
+    if (year < 1961) { t = year - 1950; return 29.07 + 0.407 * t - t * t / 233 + t * t * t / 2547; }
+    if (year < 1986) { t = year - 1975; return 45.45 + 1.067 * t - t * t / 260 - t * t * t / 718; }
+    if (year < 2005) { t = year - 2000; return 63.86 + 0.3345 * t - 0.060374 * t * t + 0.0017275 * t * t * t + 0.000651814 * Math.pow(t, 4) + 0.00002373599 * Math.pow(t, 5); }
+    if (year < 2050) { t = year - 2000; return 62.92 + 0.32217 * t + 0.005589 * t * t; }
+    u = (year - 1820) / 100;
+    if (year < 2150) return -20 + 32 * u * u - 0.5628 * (2150 - year);
+    return -20 + 32 * u * u;
+  }
+
+  /* 均时差（分钟，视太阳时 - 平太阳时），Spencer/NOAA 式，误差约 <1 分钟。
+     供 app 真太阳时：真太阳时 = 北京时间 + 经度修正 + equationOfTime。 */
+  function equationOfTime(y, m, d) {
+    var n = jdn(y, m, d) - jdn(y, 1, 1) + 1;            // 年内日序
+    var B = 2 * Math.PI * (n - 81) / 364;
+    return 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
   }
 
   function solveTerm(targetLong, guessJDN) {
@@ -157,7 +220,7 @@
       var mid = (lo + hi) / 2, fm = f(mid);
       if ((flo < 0) === (fm < 0)) { lo = mid; flo = fm; } else { hi = mid; }
     }
-    return (lo + hi) / 2;
+    return (lo + hi) / 2;   // TT 儒略日
   }
 
   /* 24 节气：从立春(315°)起，每 15° 一个 */
@@ -171,7 +234,9 @@
 
   var termCache = {};
 
-  /* 返回某公历年的 24 节气（立春 ~ 大寒），每项 {name, jdn, y, m, d} */
+  /* 返回某公历年的 24 节气（立春 ~ 大寒），每项 {name, jdn, y, m, d,
+     hour, minute, time:'HH:MM', jdTT, jdUT}；jdn/y/m/d 为北京时间
+     交节日，hour/minute/time 为北京时间交节时刻（v10 起保留）。 */
   function termsOfYear(year) {
     if (termCache[year]) return termCache[year];
     var out = [];
@@ -181,14 +246,30 @@
       if (k >= 22) gy = year + 1;          // 小寒、大寒在本年立春之前，取下一年 1 月
       if (k < 2 && gm === 2) gy = year;
       var guess = jdn(gy, gm, gd);
-      var jd = solveTerm(target, guess + 0.5);
-      var bj = jd + 0.5 + 8 / 24;          // 北京时间
+      var jdTT = solveTerm(target, guess + 0.5);
+      var jdUT = jdTT - deltaT(gy) / 86400;
+      var bj = jdUT + 0.5 + 8 / 24;        // 北京时间
       var dayJDN = Math.floor(bj);
+      var mins = Math.round((bj - dayJDN) * 1440);
+      if (mins >= 1440) { mins -= 1440; dayJDN += 1; }
       var dt = fromJDN(dayJDN);
-      out.push({ name: TERM_NAMES[k], jdn: dayJDN, y: dt.y, m: dt.m, d: dt.d });
+      var hh = Math.floor(mins / 60), mi = mins % 60;
+      out.push({
+        name: TERM_NAMES[k], jdn: dayJDN, y: dt.y, m: dt.m, d: dt.d,
+        hour: hh, minute: mi,
+        time: (hh < 10 ? '0' : '') + hh + ':' + (mi < 10 ? '0' : '') + mi,
+        jdTT: jdTT, jdUT: jdUT
+      });
     }
     termCache[year] = out;
     return out;
+  }
+
+  /* 单个节气交节时刻：idx 0=立春 … 23=大寒（小寒/大寒在 year+1 年 1 月）。
+     返回 termsOfYear 同结构对象（含北京时间 y/m/d/hour/minute/time）。 */
+  function termMoment(year, idx) {
+    if (!isFinite(year) || idx < 0 || idx > 23) return null;
+    return termsOfYear(year)[idx];
   }
 
   /* 取覆盖 [year-1, year+1] 的按时间排序的「节」（十二节，定月建） */
@@ -200,7 +281,7 @@
       var ts = termsOfYear(y);
       // 立春(0) 惊蛰(2) 清明(4) 立夏(6) 芒种(8) 小暑(10) 立秋(12) 白露(14) 寒露(16) 立冬(18) 大雪(20) 小寒(22)
       for (var k = 0; k < 24; k += 2) {
-        list.push({ jdn: ts[k].jdn, zhi: mod(2 + k / 2, 12), name: ts[k].name, y: ts[k].y, m: ts[k].m, d: ts[k].d });
+        list.push({ jdn: ts[k].jdn, zhi: mod(2 + k / 2, 12), name: ts[k].name, y: ts[k].y, m: ts[k].m, d: ts[k].d, hour: ts[k].hour, minute: ts[k].minute, time: ts[k].time, jdTT: ts[k].jdTT, jdUT: ts[k].jdUT });
       }
     }
     list.sort(function (a, b) { return a.jdn - b.jdn; });
@@ -321,7 +402,7 @@
   };
 
   /* ---------- 五行旺衰（按月令） ---------- */
-  // 旺: 当令者; 相: 生我者; 休: 我生者; 囚: 克我者; 死: 我克者（注：代码以月令 s 为主体，WX_SHENG[s]===wx 即我生者为相，合原书 p.100）
+  // 以月令五行 s 为准：旺=当令（wx===s）；相=令生之行（s 生 wx）；休=生令之行（wx 生 s）；囚=克令之行（wx 克 s）；死=令克之行（s 克 wx）。
   var WX_SHENG = { '木': '火', '火': '土', '土': '金', '金': '水', '水': '木' };
   var WX_KE = { '木': '土', '土': '水', '水': '火', '火': '金', '金': '木' };
   function wxState(monthZhi, wx) {
@@ -334,8 +415,11 @@
     return '死';
   }
 
-  /* ---------- 日课总装 ---------- */
+  /* ---------- 日课总装 ----------
+     无效 Date 返回 null；超出农历范围（1900-01-31 前、2100-12-31 后）时
+     其余字段照常给出、lunar 为 null，调用方读 info.lunar 前须先判空。 */
   function dayInfo(date) {
+    if (!date || typeof date.getTime !== 'function' || isNaN(date.getTime())) return null;
     var y = date.getFullYear(), m = date.getMonth() + 1, d = date.getDate();
     var j = jdn(y, m, d);
     var dgz = dayGanZhi(j);
@@ -372,6 +456,7 @@
       nextTerm: next,
       solarTerm: st,
       nextSolarTerm: nst,
+      todayTerm: st.jdn === j ? st : null,   // 当日交节则为该节气（含北京时间时刻），否则 null
       dayWx: GAN_WUXING[dgz.gan],
       dayState: wxState(mzhi, GAN_WUXING[dgz.gan])
     };
@@ -384,7 +469,8 @@
     TERM_NAMES: TERM_NAMES, JIANCHU: JIANCHU, HUANGHEI: HUANGHEI,
     jdn: jdn, fromJDN: fromJDN, toLunar: toLunar, fromLunar: fromLunar,
     leapMonth: leapMonth, monthDays: monthDays, leapDays: leapDays,
-    termsOfYear: termsOfYear, dayGanZhi: dayGanZhi,
+    termsOfYear: termsOfYear, termMoment: termMoment, deltaT: deltaT,
+    equationOfTime: equationOfTime, sunLongitude: sunLongitude, dayGanZhi: dayGanZhi,
     yearGanZhi: yearGanZhi, monthGanZhi: monthGanZhi, hourGanZhi: hourGanZhi,
     jianchu: jianchu, huanghei: huanghei, xunKong: xunKong, chongSha: chongSha,
     wxState: wxState, dayInfo: dayInfo, mod: mod, lunarDayName: lunarDayName

@@ -4,8 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>择吉一本通 · 正五行择日推演</title>
+<meta name="description" content="依《择吉一本通》正五行择日：补龙、扶山、相主，二十四类用事日课推演，神煞速查与择日要诀。资料只存本机，无访问统计。">
+<meta property="og:title" content="择吉一本通 · 正五行择日推演">
+<meta property="og:description" content="补龙、扶山、相主——依《择吉一本通》推演嫁娶、入宅、开业、安葬等二十四类用事吉日。">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="zh_CN">
+<meta name="theme-color" content="#8c2b22">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%238c2b22'/%3E%3Ctext x='16' y='23' font-size='19' text-anchor='middle' fill='%23fff8ef' font-family='serif'%3E擇%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
 
@@ -43,17 +49,18 @@
           <h2 class="ctrl-title"><span>二</span>择日范围</h2>
           <div class="field field-2">
             <div>
-              <label>起始日期</label>
+              <label for="startDate">起始日期</label>
               <input type="date" id="startDate">
             </div>
             <div>
-              <label>结束日期</label>
+              <label for="endDate">结束日期</label>
               <input type="date" id="endDate">
             </div>
           </div>
+          <p class="cond-summary warn" id="rangeNotice" role="status" hidden></p>
           <div class="field">
-            <label>往后查看</label>
-            <div class="segmented" id="rangeSeg">
+            <span class="field-label" id="rangeLabel">往后查看</span>
+            <div class="segmented" id="rangeSeg" role="group" aria-labelledby="rangeLabel">
               <button data-days="30">30 天</button>
               <button data-days="60">60 天</button>
               <button data-days="90" class="on">90 天</button>
@@ -70,13 +77,14 @@
               <span class="track"></span>
               <span class="switch-label">真太阳时</span>
             </label>
-            <select id="tsRegion" class="ts-select" title="依《择吉一本通》第176页「各地真太阳时时差表」，以北京时间加时差换算">
+            <select id="tsRegion" class="ts-select" aria-label="真太阳时地区" title="省级经度修正依《择吉一本通》第176页表，另加按出生日期的均时差换算真太阳时">
               <option value="">地区（时差）</option>
             </select>
           </div>
           <p class="micro ts-tip">开启后同时用于「公历出生钟点」与「择日十二时辰」当地钟表时间换算。</p>
           <div id="zmHost"></div>
           <p class="micro" id="zmNote"></p>
+          <button type="button" class="btn-clear" id="btnClearLocal">清除本机保存资料</button>
         </div>
 
         <div class="ctrl-block" id="zsBlock" style="display:none">
@@ -120,14 +128,14 @@
       <button data-tbl="lima">女命利月</button>
     </div>
     <div class="table-wrap" id="tableWrap"></div>
-    <p class="micro tbl-note">※ 表中「正月」建寅，「十二月」建丑。空白格表示该书未列或不忌。※ 杨公忌已纳入全局一票否决；旬空、三合死地等为通书通行之说或仅于用事章提及，仍作表下参考，非原书总表内容。</p>
+    <p class="micro tbl-note">※ 表中「正月」建寅，「十二月」建丑。空白格表示该书未列或不忌。※ 杨公忌为民俗提示（《钦定协纪辨方书·辨讹》已驳之，不作否决）；旬空、三合死地等为通书通行之说或仅于用事章提及，非原书总表内容；旬空在本站评分中按轻煞扣分。</p>
   </section>
 
   <!-- ============ 择日要诀 ============ -->
   <section id="view-essence" class="view">
     <div class="page-head">
       <h2>择日要诀</h2>
-      <p>以下条文摘自《择吉一本通》第一、三、四、五、六各章，为本书择日之主脑。</p>
+      <p>以下条文摘自《择吉一本通》第一、二、三、四、六各章，为本书择日之主脑。</p>
     </div>
     <div class="essence" id="essenceList"></div>
   </section>
@@ -147,10 +155,12 @@
         <h3>二、历法推演</h3>
         <ul>
           <li>农历：依 1900–2100 年农历压缩表换算，春节与闰月已逐年校验。</li>
-          <li>节气：以太阳视黄经（Meeus 算法）二分求解，取北京时间交节之日。</li>
+          <li>节气：以太阳视黄经高精度算法求交节时刻（北京时间），年柱、月柱按交节时刻切换（v10 起）。</li>
           <li>四柱：年柱以立春为界、月柱以十二节为界（五虎遁）、日柱以儒略日推干支、时柱以五鼠遁。</li>
           <li>建除十二神：日支与月建同支为「建」，顺行十二辰。</li>
-          <li>黄黑道十二神：寅申月青龙起子、卯酉月起寅、辰戌月起辰、巳亥月起午、子午月起申、丑未月起戌。</li>
+          <li>黄黑道十二神：寅申月青龙起子、卯酉月起寅、辰戌月起辰、巳亥月起午、子午月起申、丑未月起戌。第六神协纪原文作「天德」，通行本多作「宝光」，系同一神之异文（协纪为别于月内天德而别名宝光），与月德天德非同一神。</li>
+          <li>口径说明：本站日期以北京时间为准；节气按交节时刻切换（v10 起），主命生于立春或节气交节当日者，年柱、月柱以交节时刻前后分界。23 时子时本站按当日日柱起时（晚子时不换日），23:00 后出生者请留意此口径。只填出生年者，若在立春（约 2 月 4 日）前出生，年命属上一年，请选上一年。杨公忌为后世通书民俗口径，《钦定协纪辨方书》卷三十六《辨讹》已明驳之，本站仅作民俗提示，不作一票否决。</li>
+          <li>通行/代码设定说明：杨公忌十三日、五离起例（申酉日）为通书通行口径，《择吉一本通》原书未载其起例；本站评分分值与吉凶分级（lv 分级、一票否决封顶等）为代码量化设定，原书仅有「大煞避之、中煞制化、小煞不必制化」之定性原则，无分值。补龙、扶山、相主在日评分中判年月日三柱（时辰另在时辰详情中判），与协纪四柱八字俱论之法有别，时柱冲命等不入日分否决。真太阳时换算 = 北京时间 + 省级经度修正（原书第 176 页表）+ 按出生日期的均时差（全年约 −14～+16 分钟）；1986–1991 年夏令时期间出生者钟点可能快 1 小时，本站只提示不自动扣除。</li>
         </ul>
       </article>
       <article>
@@ -163,8 +173,8 @@
           <li><b>宅舍（入宅、竖造、动土、修造、安门、安灶、避宅出火、阳宅放水）</b>——宅长（造主或修主）为主、主妇为辅。书云「造以宅长本命」。</li>
           <li><b>阴宅（安葬、破土）</b>——化命（亡人，即去世那年干支）为主、祭主为次。书云「葬以亡人之命为主」。</li>
         </ul>
-        <p>关于只填出生年：书中说得极明白——「不用<strong>行年</strong>与姓音。行年就是几十几岁之类，姓音即是五姓修宅。世俗以此两者分吉凶，是<strong>错误</strong>的，所以不采用。」须辨者：<b>行年</b>指虚岁，<b>姓音</b>指五姓修宅，二者与「年命」不同。本书相主正是以<strong>出生年之干支（年命）</strong>为主，第四章明言「论命均以年命为主，不论生日」。故本站以年命立论；年月日时属附加资料，用来显示四柱、纳音，并在入宅一项参看屋主年干之十神与羊刃、天罡四煞。<b>只填出生年者，已合本书相主之法，并非「较粗」</b>；填齐月日时只是多一层参考。</p>
-        <p>主命填一次即存于本机浏览器，换事由不必重填；涉及隐私，资料不会上传。</p>
+        <p>关于只填出生年：书中说得极明白——「不用<strong>行年</strong>与姓音。行年就是几十几岁之类，姓音即是五姓修宅。世俗以此两者分吉凶，是<strong>错误</strong>的，所以不采用。」须辨者：<b>行年</b>指虚岁，<b>姓音</b>指五姓修宅，二者与「年命」不同。本书相主正是以<strong>出生年之干支（年命）</strong>为主，第四章明言「论命均以年命为主，不论生日」。故本站以年命立论；年月日时属附加资料，用来显示四柱、纳音，并在入宅一项参看屋主年干之十神与箭刃（羊刃）、天罡四煞。<b>只填出生年者，已合本书相主之法，并非「较粗」</b>；填齐月日时只是多一层参考。</p>
+        <p>主命填一次即存于本机浏览器，换事由不必重填；涉及隐私，资料不会上传。如需删除，可用左栏主命区下方的「清除本机保存资料」一键清除主命、坐山、候选日与真太阳时地区。</p>
       </article>
       <article>
         <h3>四、择日三类与坐山</h3>
@@ -182,7 +192,7 @@
         <p>本站据此在事项上标出<b>择日性质</b>：风水／半风水者出二十四山，民俗者默认收起山盘，并留「仍要参看坐山」一途。开业另分<b>首次／例行／奠基</b>三情形，入宅分<b>新建／修整／搬家</b>，祈福分<b>一般祈福／安神位催福</b>，择日性质随情形而变。</p>
         <p>山盘按二十四山正五行立论（<code>壬子癸丑艮寅甲卯乙辰巽巳丙午丁未坤申庚酉辛戌乾亥</code>），点选坐山即推出对宫坐向、山宫与五行，逐日判定：</p>
         <ul>
-          <li><b>忌冲山、冲兼山、克山、刑山、害山</b>——「生旺得合喜相逢，须避克破与刑冲」；「坐山原不可克制，可克则克倒坐山矣」；入宅章「不要冲坐山、不要犯山家三煞」。日支冲山、日干克山入一票否决。</li>
+          <li><b>忌冲山、冲兼山、克山、刑山、害山</b>——「生旺得合喜相逢，须避克破与刑冲」；「坐山原不可克制，可克则克倒坐山矣」；入宅章「不要冲坐山、不犯山家三煞」。日支冲山、日干克山入一票否决。</li>
           <li><b>四墓之山</b>（辰戌丑未）特例——「不冲则不开」，一字冲无忌，重冲则破。</li>
           <li><b>三合补山</b>——「二要坐向逢三合」，取同气局或生山局补之；冲山之字不作补（书例：「亥龙作亥山巳向，只用酉丑金局以生亥龙就行，加巳字则冲破亥山」）。</li>
           <li><b>山头化解</b>——「山头有煞怎奈何，贵人禄马喜相过；三奇诸德能降煞」，取三奇（乙丙丁）、天德月德岁德、天乙贵人、禄、驿马到山；「只可用化解而不可用制」。</li>
@@ -202,7 +212,7 @@
           <li><strong>扶山</strong>——仅风水／半风水事项启用：冲山、冲兼山、克山、刑害、三煞扣分，三合补山与三奇二德贵人禄马化解加分；须扶山而未选坐山者，结果区出「尚未扶山」警示。民俗事项不看坐山。</li>
           <li><strong>主命相扶</strong>——日课与主命四柱的合冲刑害：冲命、克命、刑命（异支）、害命者扣分，合官合财、比肩、正印（偏印只轻加）、长生、临官、禄马贵人者加分。</li>
         </ol>
-        <p>凡犯「一票否决」之煞——全局者<b>月破、岁破、四离、四绝、四废、四穷、杨公忌</b>（书谓「大煞避之」「四离四绝万事忌」，校对后一并严避四废、四穷、杨公忌；月破与大耗、月厌与地火同日不重复扣分），及<b>该事项之专属大忌</b>（lv≥3，如嫁娶忌八专、入宅忌天贼地贼、安葬忌重日/三丧日/复日；中煞 lv=2 仅扣分不否决；注：八专依用户校订采通行本 8 日，原书第 107 页载 5 日）——无论其余吉神多盛，评分一律压至「凶」档。此为书中「大凶之煞不可制」之意。<b>受死等随事而忌</b>，不列全局。相主之忌中，<b>日柱/时柱冲命及天克地冲、冲妻星、日支犯天罡四煞</b>亦入一票否决；年柱、月柱之冲命在本年本月内恒定，只降分并将本年封顶于「吉」，不列上吉。<b>扶山之忌</b>中，<b>日支冲山、日干克山、四墓重冲</b>亦入一票否决——入宅章明言「不要冲坐山、不要犯山家三煞」。</p>
+        <p>凡犯「一票否决」之煞——全局者<b>月破、岁破、四离、四绝、四废、四穷</b>（书谓「大煞避之」「四离四绝万事忌」，校对后一并严避四废、四穷；杨公忌经协纪《辨讹》驳斥，仅作民俗提示，不入否决；月破与大耗、月厌与地火同日不重复扣分），及<b>该事项之专属大忌</b>（lv≥3，如嫁娶忌八专、入宅忌天贼地贼、安葬忌重日/三丧日/复日；中煞 lv=2 仅扣分不否决；注：八专从原书第 107 页 5 日（甲寅、癸丑、丁未、己未、庚申），通行本 8 日之说不采）——无论其余吉神多盛，评分一律压至「凶」档。此为书中「大凶之煞不可制」之意。<b>受死等随事而忌</b>，不列全局。相主之忌中，<b>日柱/时柱冲命及天克地冲、冲妻星、日支犯天罡四煞</b>亦入一票否决；年柱、月柱之冲命在本年本月内恒定，只降分并将本年封顶于「吉」，不列上吉。<b>扶山之忌</b>中，<b>日支冲山、日干克山、四墓重冲</b>亦入一票否决——入宅章明言「不要冲坐山、不犯山家三煞」。</p>
       </article>
       <article>
         <h3>六、须留意者</h3>
@@ -211,6 +221,7 @@
           <li>本站已收<strong>二十四山坐向与正五行</strong>，故「<strong>扶山</strong>」可以推演；若再选填「<strong>来龙入首</strong>」，可一并推演「<strong>补龙</strong>」；惟<strong>分金度数、仙命纳音、三合联珠</strong>仍未收，尚不能替代现场堪舆。</li>
           <li>嫁娶已取女命利月（含纳婿以男命为主）、男命正冲妻星与正冲天官、女命正冲夫星与冲天嗣，另有「天狗」、「红鸾天喜」、「胎元」、「母腹」诸小忌未一一列入。</li>
           <li>五黄、戊己都天、阴府、大小月建、克山运等年家神煞本当配合流年通书查核；本站标出<strong>岁破（日）</strong>，并按坐山标出<strong>年、月三煞</strong>与<strong>岁破、灾煞、岁煞、丧门、吊客</strong>诸方位煞，其余年家小煞未一一列入。</li>
+          <li><strong>隐私</strong>——本站为纯静态页面，<strong>无访问统计、无外部请求</strong>（不加载任何第三方脚本、字体或图片）；主命、坐山、收藏等资料<strong>只存于本机浏览器</strong>，不上传、不入分享链接，可在择日页「清除本机保存资料」一键删除。</li>
           <li>本书为民间术数文献，其说自有体系，读者宜以文化研究之态度取用。</li>
         </ul>
       </article>
@@ -218,10 +229,11 @@
   </section>
 
 </main>
+<footer class="site-foot">择吉一本通 · 正五行择日推演　v10 · 2026-12-28 更新</footer>
 
 <!-- 日课详情抽屉 -->
 <div class="overlay" id="overlay"></div>
-<aside class="drawer" id="drawer">
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="日课详情" aria-hidden="true" inert>
   <div class="drawer-head">
     <div class="drawer-title" id="drawerTitle"></div>
     <div class="drawer-nav" id="drawerNav"></div>
@@ -240,11 +252,11 @@
   <div class="cmp-body" id="cmpBody"></div>
 </aside>
 
-<script src="js/calendar.js"></script>
-<script src="js/zuoshan.js"></script>
-<script src="js/zhuming.js"></script>
-<script src="js/shensha.js"></script>
-<script src="js/events.js"></script>
-<script src="js/app.js"></script>
+<script src="js/calendar.js?v=10"></script>
+<script src="js/zuoshan.js?v=10"></script>
+<script src="js/zhuming.js?v=10"></script>
+<script src="js/shensha.js?v=10"></script>
+<script src="js/events.js?v=10"></script>
+<script src="js/app.js?v=10"></script>
 </body>
 </html>

@@ -14,7 +14,8 @@
    · 「相主的要求以其天干为主（或兼论地支）……合官或合财格、比肩格、
       印绶格、长生格、临官格、禄马贵人格。」
    · 「不用行年与姓音。行年就是几十几岁之类……世俗以此两者分吉凶，
-      是错误的，所以不采用。」——故本模块以完整出生四柱为准。
+      是错误的，所以不采用。」——故本模块相主以年命（出生年干支）为主，
+      完整出生年月日时仅供排柱显示与个别专项（如购车生日忌）参考。
    ============================================================ */
 (function (global) {
   'use strict';
@@ -59,18 +60,25 @@
     return '';
   }
 
-  /* ---------- 长生 / 禄 / 羊刃 / 贵人 / 驿马 ---------- */
+  /* ---------- 长生 / 禄 / 箭刃（羊刃） / 贵人 / 驿马 ---------- */
   var CHANGSHENG = [11, 6, 2, 9, 2, 9, 5, 0, 8, 3];  // 甲亥 乙午 丙寅 丁酉 戊寅 己酉 庚巳 辛子 壬申 癸卯
   var LU = [2, 3, 5, 6, 5, 6, 8, 9, 11, 0];          // 甲寅 乙卯 丙巳 丁午 戊巳 己午 庚申 辛酉 壬亥 癸子
-  var YANGREN = [3, 2, 6, 5, 6, 5, 9, 8, 0, 11];     // 甲卯 乙寅 丙午 丁巳 戊午 己巳 庚酉 辛申 壬子 癸亥
+  var YANGREN = [3, 4, 6, 7, 6, 7, 9, 10, 0, 1];     // 箭刃（羊刃），原书 p.30：甲卯 乙辰 丙午 丁未 戊午 己未 庚酉 辛戌 壬子 癸丑（禄前一辰）
   var GUIREN = [[1, 7], [0, 8], [11, 9], [11, 9], [1, 7], [0, 8], [1, 7], [2, 6], [3, 5], [3, 5]];
   var YIMA = { 8: 2, 0: 2, 4: 2, 2: 8, 6: 8, 10: 8, 5: 11, 9: 11, 1: 11, 11: 5, 3: 5, 7: 5 };
+  /* 文昌贵人（原书 p.135，年干→日支）：甲巳 乙午 丙申 丁酉 戊申 己酉 庚亥 辛子 壬寅 癸卯 */
+  var WENCHANG = [5, 6, 8, 9, 8, 9, 11, 0, 2, 3];
+  /* 福星贵人（原书 p.135，年干→日支）：甲寅子 乙丑卯 丙寅子 丁亥 戊申 己未 庚午 辛巳 壬辰 癸丑卯 */
+  var FUXING = [[2, 0], [1, 3], [2, 0], [11], [8], [7], [6], [5], [4], [1, 3]];
 
   var GANHE = { 0: 5, 5: 0, 1: 6, 6: 1, 2: 7, 7: 2, 3: 8, 8: 3, 4: 9, 9: 4 };
   var XING = { 0: 3, 1: 10, 2: 5, 3: 0, 4: 4, 5: 8, 6: 6, 7: 1, 8: 2, 9: 9, 10: 7, 11: 11 };
   var HAI = { 0: 7, 7: 0, 1: 6, 6: 1, 2: 5, 5: 2, 3: 4, 4: 3, 8: 11, 11: 8, 9: 10, 10: 9 };
 
-  /* 天罡四煞（即岁煞）：寅午戌命忌丑，申子辰命忌未，巳酉丑命忌辰，亥卯未命忌戌 */
+  /* 天罡四煞：寅午戌命忌丑，申子辰命忌未，巳酉丑命忌辰，亥卯未命忌戌。
+     出处《钦定协纪辨方书》卷33论相主：「本命煞惟天罡四煞最凶，造葬皆忌。天罡四煞即岁煞也，
+     修忌宅长，葬忌化命及祭主，吉不能制……二者俱犯乃凶」（忌支与所忌山向俱犯方凶）。
+     与卷4月内凶神「天罡」（阳月平日、阴月收日）同名异物，勿混。 */
   var TIANGGANG = { 2: 1, 6: 1, 10: 1, 8: 7, 0: 7, 4: 7, 5: 4, 9: 4, 1: 4, 11: 10, 3: 10, 7: 10 };
 
   /* 男命妻星（书 p29）：嫁日忌正冲之 */
@@ -105,27 +113,79 @@
     { df: [2, 8], dv: [3, 9], dpr: [1, 7], dpg: [6, 12], sm: [5, 11], bl: [4, 10] },  // 辰戌
     { df: [5, 11], dv: [4, 10], dpr: [6, 12], dpg: [1, 7], sm: [2, 8], bl: [3, 9] }   // 巳亥
   ];
-  var LIMA_KEY = ['大利月', '小利月', '妨翁姑', '妨父母', '妨夫', '妨妇'];
+  var LIMA_KEY = ['大利月', '小利月', '妨翁姑', '妨父母', '妨夫', '妨女身'];
 
   /* ---------- 排主命四柱 ---------- */
   // person: {name, role, sex:'M'|'F', y, m, d, hour(-1 不详 0..11), full(bool)}
+  // 日期不合法（2月31日式滚动、年份越出1900–2100、时辰非整数或越界）返回 null，
+  // 调用方已按 null 提示「日期无效」。res.notes 为界面提示标记，不改变排柱结果。
+  function intOf(v) {
+    if (v == null || v === '') return null;
+    var n = Number(v);
+    return (isFinite(n) && Math.floor(n) === n) ? n : null;
+  }
   function buildPillars(p) {
-    if (!p || !p.y) return null;
+    if (!p) return null;
+    var y = intOf(p.y), m = intOf(p.m), d = intOf(p.d);
+    var hour = (p.hour == null || p.hour === '') ? -1 : intOf(p.hour);
+    if (y == null || y < 1900 || y > 2100) return null;
+    if (hour == null || hour < -1 || hour > 11) return null;
     var res = {
       name: p.name || p.role || '主命', role: p.role || '', sex: p.sex || '',
-      y: p.y, m: p.m, d: p.d, hour: p.hour
+      y: y, m: m, d: d, hour: hour, notes: []
     };
-    if (p.full && p.m && p.d) {
-      var info = C.dayInfo(new Date(p.y, p.m - 1, p.d));
+    if (p.full) {
+      if (m == null || d == null || m < 1 || m > 12 || d < 1 || d > 31) return null;
+      var dt = new Date(y, m - 1, d);
+      // 回读比对，拒绝 2月31日、13月等被 Date 静默滚动的日期
+      if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+      var info = C.dayInfo(dt);
+      if (!info) return null;
       res.gz = { y: info.gz.year, m: info.gz.month, d: info.gz.day, h: null };
       res.lunar = info.lunar;
       res.weekday = info.weekday;
-      if (p.hour >= 0 && p.hour <= 11) res.gz.h = C.hourGanZhi(info.gz.day.gan, p.hour);
+      if (hour >= 0) res.gz.h = C.hourGanZhi(info.gz.day.gan, hour);
       res.full = true;
+      /* 交节时刻定年/月柱：生日恰为十二节交节日时，以出生钟点与交节时刻
+         （北京时间）前后分界，交节前属上一节气之年/月柱（立春兼换年柱）。
+         钟点取 p.clock（'HH:MM' 或分钟数）；无钟点而有时辰者以时辰中点约估，
+         交节落在同一时辰内则提示不确定；皆无则维持整日并提示。 */
+      var JIE = ['立春','惊蛰','清明','立夏','芒种','小暑','立秋','白露','寒露','立冬','大雪','小寒'];
+      var tt = info.todayTerm;
+      if (tt && JIE.indexOf(tt.name) >= 0) {
+        var termMin = tt.hour * 60 + tt.minute;
+        var clockMin = null, approx = false;
+        if (typeof p.clock === 'string' && /^\d{1,2}:\d{2}$/.test(p.clock)) {
+          var cp = p.clock.split(':'); clockMin = (+cp[0]) * 60 + (+cp[1]);
+        } else if (typeof p.clock === 'number' && isFinite(p.clock)) {
+          clockMin = ((p.clock % 1440) + 1440) % 1440;
+        } else if (hour >= 0) { clockMin = hour * 120; approx = true; }
+        if (clockMin == null) {
+          res.notes.push('生于' + tt.name + '交节当日（北京时间 ' + tt.time + ' 交节），未填出生钟点，年/月柱按整日（交节后）论；若生于交节之前，年/月柱应属上一节气，请补填钟点核对');
+        } else if (approx && Math.abs(((clockMin - termMin + 720) % 1440) - 720) < 60) {
+          res.notes.push('生于' + tt.name + '交节当日（北京时间 ' + tt.time + ' 交节），交节时刻落在所填时辰内，仅凭时辰不能定年/月柱归属，现按时辰中点约估，请补填准确钟点');
+          if (clockMin < termMin) applyPreTerm();
+        } else if (clockMin < termMin) {
+          applyPreTerm();
+          res.notes.push('生于' + tt.name + '交节当日且在交节时刻（北京时间 ' + tt.time + '）之前，年/月柱按交节前论');
+        }
+        function applyPreTerm() {
+          var prev = C.dayInfo(new Date(y, m - 1, d - 1));
+          if (prev) { res.gz.y = prev.gz.year; res.gz.m = prev.gz.month; }
+        }
+      }
+      if (!info.lunar) res.notes.push('出生日期超出农历数据范围（1900-01-31 至 2100-12-31），农历未显示');
+      if (C.jdn(y, m, d) < C.termsOfYear(y)[0].jdn) {
+        res.notes.push('生于立春之前，年柱按立春界属上一年干支');
+      }
+      if (hour === 0) {
+        res.notes.push('子时（23–01时）现按录入日期的日柱起时干，未分早晚子时；23时后出生者请核对是否应按次日日柱论');
+      }
     } else {
-      var gz = C.yearGanZhi(p.y, C.jdn(p.y, 6, 1));
+      var gz = C.yearGanZhi(y, C.jdn(y, 6, 1));
       res.gz = { y: gz, m: null, d: null, h: null };
       res.full = false;
+      res.notes.push('只填出生年按当年立春后年命论；若生于当年立春之前，年命应属上一年干支，请改填上一年或补全生日');
     }
     res.nayin = nayinOf(res.gz.y.gan, res.gz.y.zhi);
     res.animal = C.ZHI_ANIMAL[res.gz.y.zhi];
@@ -138,7 +198,9 @@
     return res;
   }
 
-  /* ---------- 女命利月判定 ---------- */
+  /* ---------- 女命利月判定 ----------
+     现行取法：只按农历月序论，闰月与同名月同论（调用方不传 isLeap），
+     与杨公忌等排除闰月的口径不同，凡例引用时须注明。 */
   function monthLuck(femaleZhi, lunarMonth) {
     if (femaleZhi == null || !lunarMonth) return null;
     var row = LIMA[femaleZhi % 6];
@@ -151,22 +213,25 @@
 
   /* ---------- 相主判定 ----------
      年柱、月柱之冲命在本年、本月内恒定，若按日一票否决等于整年整月封杀，
-     故只作降分并在结论中提示；真正逐日成立的是「日柱」「时柱」之冲与天克地冲，
+     故只作降分并在结论中提示；真正逐日成立的是「日柱」之冲与天克地冲，
      方入一票否决。此即书云「太岁冲命最凶，月冲次之，日又次之，时冲为轻」之分级。
+     注：日评分只判年月日三柱，时柱不在此判定，时辰吉凶在时辰详情单独判定，
+     故时冲命不入日评分、也不入一票否决。
   */
-  var CHONG_W = { '年': 12, '月': 14, '日': 16, '时': 6 };
-  var TG_ALLOW = { house: 1, grave: 1 };   // 天罡四煞：书云「修忌宅长，葬忌化命及祭主」
+  var CHONG_W = { '年': 12, '月': 14, '日': 16 };
+  var TG_ALLOW = { house: 1, grave: 1 };   // 天罡四煞（协纪卷33）：「修忌宅长，葬忌化命及祭主」；购车无据，不扩展
 
   function analyze(info, list, opts) {
     opts = opts || {};
-    var out = { people: [], adj: 0, veto: [], yearNote: [], monthLuck: null };
+    var out = { people: [], adj: 0, veto: [], yearNote: [], monthLuck: null,
+      notes: ['协纪补龙扶山相主为四柱八字法，本站日评分判年月日三柱，时柱在时辰详情另判，成局判定与四柱法有别'] };
     if (!list || !list.length) return out;
 
+    // 日课三柱（年、月、日）；时柱见上注，不入日评分
     var course = [
       { pos: '年', g: info.gz.year.gan, z: info.gz.year.zhi, name: info.gz.year.name, label: '太岁' },
       { pos: '月', g: info.gz.month.gan, z: info.gz.month.zhi, name: info.gz.month.name, label: '月建' },
-      { pos: '日', g: info.gz.day.gan, z: info.gz.day.zhi, name: info.gz.day.name, label: '日辰' },
-      { pos: '时', g: null, z: null, name: '', label: '时辰' }
+      { pos: '日', g: info.gz.day.gan, z: info.gz.day.zhi, name: info.gz.day.name, label: '日辰' }
     ];
 
     list.forEach(function (p) {
@@ -198,7 +263,8 @@
       });
 
       /* 2. 刑、害（刑主命只以异支相刑论：寅巳申、丑戌未、子卯；
-         辰午酉亥为自刑，书只用于「日建时」，同支在年月日柱作比和，不作刑） */
+         辰午酉亥为自刑，书只用于「日建时」，同支在年月日柱作比和，不作刑）
+         现行取法：冲与刑独立判定，寅申、巳亥等既冲又刑者双计（冲分+刑分），凡例须注明。 */
       course.forEach(function (c) {
         if (c.z == null) return;
         if (c.z !== ZZ && (XING[ZZ] === c.z || XING[c.z] === ZZ)) {
@@ -223,8 +289,10 @@
         r.adj -= w2;
       });
 
-      /* 4. 相主六格 */
-      var hasBi = false, hasZhengYin = false, hasPianYin = false;
+      /* 4. 相主六格
+         现行取法：合官/合财、长生、临官逐柱叠加（年月日三柱可各计一次，无上限），
+         禄支同时触发临官格与禄马贵人双计；比肩、正印、偏印只计一次。凡例须注明。 */
+      var hasBi = false, hasZhengYin = false, pianYinN = 0, jieCaiN = 0, qiShaN = 0;
       course.forEach(function (c) {
         if (c.g == null) return;
         if (GANHE[ZG] === c.g) {
@@ -241,14 +309,20 @@
         } else if (c.g === ZG) {
           hasBi = true;
         } else if (ganShengGan(c.g, ZG)) {
-          // 书云「印绶格…喜正印而忌枭印」：异阴阳生我为正印，同阴阳为偏印（枭印）
-          if ((c.g % 2) === (ZG % 2)) hasPianYin = true;
+          // 协纪卷33：「印绶格宜正印忌枭印…枭印亦能生我，多见则忌，一二字不忌也」
+          if ((c.g % 2) === (ZG % 2)) pianYinN++;
           else hasZhengYin = true;
         }
+        var ssx = shiShen(ZG, c.g);
+        if (ssx === 'jiecai') jieCaiN++;
+        if (ssx === 'qisha') qiShaN++;
       });
       if (hasBi) { r.hits.push({ t: 'good', k: '比肩格', w: 7, d: '日课天干与主命年干同气，帮旺相主之身，得力' }); r.adj += 7; }
       if (hasZhengYin) { r.hits.push({ t: 'good', k: '正印格', w: 8, d: '日课天干异阴阳生主命年干，生旺相主之身，有力（书云「喜正印」）' }); r.adj += 8; }
-      if (hasPianYin) { r.hits.push({ t: 'good', k: '偏印生身', w: 2, d: '日课天干同阴阳生主命年干，为枭印，书云「喜正印而忌枭印」，助力较轻' }); r.adj += 2; }
+      if (pianYinN >= 3) { r.hits.push({ t: 'bad', k: '枭印多见', w: 6, d: '日课天干枭印（偏印）三见，协纪卷33云「多见则忌」' }); r.adj -= 6; }
+      else if (pianYinN >= 1) { r.hits.push({ t: 'bad', k: '枭印', w: 0, d: '日课天干见枭印' + pianYinN + '字，协纪卷33云「一二字不忌」，中性不计分' }); }
+      if (jieCaiN) { var jw = Math.min(8, jieCaiN * 4); r.hits.push({ t: 'bad', k: '劫财', w: jw, d: '日课天干劫财' + jieCaiN + '字，协纪卷33云「比肩上吉，劫财凶」' }); r.adj -= jw; }
+      if (qiShaN >= 2) { r.hits.push({ t: 'bad', k: '七煞多见', w: 8, d: '日课天干七煞' + qiShaN + '字，协纪卷33云「七煞大能克命，一字可也，二字必凶」（干克命分另计）' }); r.adj -= 8; }
 
       course.forEach(function (c) {
         if (c.z == null) return;
@@ -274,12 +348,32 @@
         if (c.z === ym && luckyZ.indexOf('马') < 0) { luckyZ.push('马'); luckyTxt.push('驿马在' + ZHI[ym]); }
       });
       if (luckyZ.length) {
-        var w3 = Math.min(14, luckyZ.length * 6);
-        r.hits.push({ t: 'good', k: '禄马贵人', w: w3, d: '日课四柱见主命' + luckyTxt.join('、') + '，助旺相主之身，施力' });
+        // 协纪卷33：「命禄与命贵人最吉，马次之，乃病地也」——禄贵各6、马3
+        var w3 = Math.min(14, (luckyZ.indexOf('禄') >= 0 ? 6 : 0) + (luckyZ.indexOf('贵人') >= 0 ? 6 : 0) + (luckyZ.indexOf('马') >= 0 ? 3 : 0));
+        r.hits.push({ t: 'good', k: '禄马贵人', w: w3, d: '日课年月日三柱见主命' + luckyTxt.join('、') + '，助旺相主之身，施力' });
         r.adj += w3;
       }
 
-      /* 5. 羊刃 */
+      /* 主命六合（协纪卷33「主命喜与八字六合而三合次之」） */
+      var LIUHE = { 0: 1, 1: 0, 2: 11, 11: 2, 3: 10, 10: 3, 4: 9, 9: 4, 5: 8, 8: 5, 6: 7, 7: 6 };
+      if (course.some(function (c) { return c.z === LIUHE[ZZ]; })) {
+        r.hits.push({ t: 'good', k: '主命六合', w: 5, d: '日课地支与主命年支' + ZHI[ZZ] + '六合，协纪卷33云「主命喜与八字六合」' });
+        r.adj += 5;
+      }
+
+      /* 食禄（文昌位）与福星贵人：协纪卷33「命食禄最吉」，食禄四柱多用俱吉，故年月日三柱皆判；
+         文昌表原书 p.135，权重4为代码设定，原书无分值。 */
+      var dayCol = course.filter(function (c) { return c.pos === '日' && c.z != null; })[0];
+      if (course.some(function (c) { return c.z === WENCHANG[ZG]; })) {
+        r.hits.push({ t: 'good', k: '食禄（文昌）', w: 4, d: '日课地支见主命年干' + GAN[ZG] + '之食禄/文昌' + ZHI[WENCHANG[ZG]] + '（协纪卷33「命食禄最吉」；原书 p.135 文昌表）' });
+        r.adj += 4;
+      }
+      if (dayCol && FUXING[ZG].indexOf(dayCol.z) >= 0) {
+        r.hits.push({ t: 'good', k: '福星贵人', w: 4, d: '日支' + ZHI[dayCol.z] + '为主命年干' + GAN[ZG] + '之福星贵人（原书 p.135）' });
+        r.adj += 4;
+      }
+
+      /* 5. 箭刃（羊刃，原书 p.30） */
       var rb = YANGREN[ZG], rbCount = 0, rbChong = false;
       course.forEach(function (c) {
         if (c.z == null) return;
@@ -287,36 +381,49 @@
         if (mod(c.z - rb, 12) === 6) rbChong = true;
       });
       if (rbCount >= 2) {
-        r.hits.push({ t: 'bad', k: '羊刃重见', w: 9, d: '主命年干' + GAN[ZG] + '之刃在' + ZHI[rb] + '，日课四柱重见，书云「切忌多见」' });
+        r.hits.push({ t: 'bad', k: '箭刃（羊刃）重见', w: 9, d: '主命年干' + GAN[ZG] + '之箭刃在' + ZHI[rb] + '，日课年月日三柱重见，书云「切忌多见」' });
         r.adj -= 9;
       }
       if (rbChong) {
-        r.hits.push({ t: 'bad', k: '羊刃逢冲', w: 8, d: '主命羊刃' + ZHI[rb] + '被日课冲，书云「羊刃逢冲更不可用」' });
+        r.hits.push({ t: 'bad', k: '箭刃（羊刃）逢冲', w: 8, d: '主命箭刃' + ZHI[rb] + '被日课冲，书云「羊刃逢冲更不可用」' });
         r.adj -= 8;
       }
 
-      /* 6. 天罡四煞（仅宅舍、阴宅；仅日、时支逐日成立）
-         书云：寅午戌（火）、申子辰（水）命，忌丑未年月日时内作甲、乙、庚、辛四山向；
-         巳酉丑（金）、亥卯未（木）命，忌辰戌年月日时内作丙、丁、壬、癸四山向。
-         故须兼看坐山：坐了所忌之山向，方以天罡论。未填坐山时从宽照判，并加按语。 */
-      if (TG_ALLOW[opts.kind] || opts.eventId === 'gouche') {
+      /* 6. 天罡四煞（协纪卷33论相主，仅造葬/修：宅舍、阴宅；购车无据不判）
+         协纪判年月日时四柱，本站日评分判年月日三柱（时支无则不判，时辰详情另看）。
+         「二者俱犯乃凶」：忌支与所忌山向俱犯方否决；未填坐山降为提示不否决；
+         仅年/月支犯者本年/本月恒定，只扣分提示，日支犯且山向俱犯方否决。 */
+      if (TG_ALLOW[opts.kind]) {
         var tg = TIANGGANG[ZZ];
         if (tg != null) {
-          var hitTg = course.filter(function (c) { return c.z === tg; });
+          var tgHits = course.filter(function (c) { return c.z === tg; });
+          var tgDay = tgHits.some(function (c) { return c.pos === '日'; });
           var tgSet = [2, 6, 10, 0, 4, 8].indexOf(ZZ) >= 0 ? ['甲', '乙', '庚', '辛'] : ['丙', '丁', '壬', '癸'];
+          var SHAN24 = ['壬', '子', '癸', '丑', '艮', '寅', '甲', '卯', '乙', '辰', '巽', '巳',
+            '丙', '午', '丁', '未', '坤', '申', '庚', '酉', '辛', '戌', '乾', '亥'];
           var shan = opts.shan || '';
-          if (hitTg.length && shan && tgSet.indexOf(shan) < 0) {
-            // 坐山不在所忌四山向之内，天罡不成立
-          } else if (hitTg.length) {
-            var dayHit = hitTg.some(function (c) { return c.pos === '日'; });
+          var si = SHAN24.indexOf(shan);
+          var xiang = si >= 0 ? SHAN24[(si + 12) % 24] : '';
+          var shanFan = si >= 0 && (tgSet.indexOf(shan) >= 0 || tgSet.indexOf(xiang) >= 0);
+          if (tgHits.length && si >= 0 && !shanFan) {
+            // 坐向均不在所忌四山向，协纪「非此四向则犯忌支不忌」，不成立
+          } else if (tgHits.length && si < 0) {
             r.hits.push({
-              t: 'bad', k: '天罡四煞', w: dayHit ? 10 : 5,
-              d: '主命' + ZHI[ZZ] + '年，忌' + ZHI[tg] + '年、月、日、时，并忌作'
-                + tgSet.join('') + '四山向（书云「修忌宅长，葬忌化命及祭主，吉不能制」）'
-                + (shan ? '；今坐' + shan + '山，正犯之' : '；未填坐山，山向一条未能核')
+              t: 'bad', k: '天罡四煞（待核山向）', w: 3,
+              d: '主命' + ZHI[ZZ] + '年，日课' + tgHits.map(function (c) { return c.pos; }).join('') + '支犯' + ZHI[tg]
+                + '，协纪卷33云忌' + ZHI[tg] + '年月日时内作' + tgSet.join('') + '四向、「二者俱犯乃凶」；未填坐山未能核山向，仅提示不否决，填坐山后复核'
             });
-            r.adj -= dayHit ? 10 : 5;
-            if (dayHit) out.veto.push('天罡四煞（' + p.name + '）');
+            r.adj -= 3;
+          } else if (tgHits.length && shanFan) {
+            var tgw = tgDay ? 10 : 6;
+            r.hits.push({
+              t: 'bad', k: '天罡四煞', w: tgw,
+              d: '主命' + ZHI[ZZ] + '年，日课' + tgHits.map(function (c) { return c.pos; }).join('') + '支犯' + ZHI[tg]
+                + '，坐' + shan + '山向' + xiang + '在所忌' + tgSet.join('') + '四向内，二者俱犯。协纪卷33：「天罡四煞即岁煞也，修忌宅长，葬忌化命及祭主，吉不能制」'
+                + (tgDay ? '' : '；仅年/月支犯，本年/本月恒定，只扣分不逐日否决')
+            });
+            r.adj -= tgw;
+            if (tgDay) out.veto.push('天罡四煞（' + p.name + '）');
           }
         }
       }

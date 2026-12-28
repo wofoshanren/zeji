@@ -9,13 +9,13 @@
   --paper-3: #efe7d6;
   --ink: #23211d;
   --ink-2: #4a463d;
-  --ink-3: #857d6c;
+  --ink-3: #6a6252;   /* 纸色底对比度约 5.3:1（原 #857d6c 约 3.6:1） */
   --line: #ded3bd;
   --line-2: #ebe3d2;
   --cinnabar: #8c2b22;
   --cinnabar-2: #a83a2c;
   --cinnabar-soft: #f3e4de;
-  --gold: #a88445;
+  --gold: #7d6128;    /* 纸色底对比度约 5.2:1（原 #a88445 约 3.1:1） */
   --gold-soft: #f0e6d0;
   --jade: #3f6b52;
   --shadow: 0 1px 2px rgba(63, 50, 30, .05), 0 8px 24px -12px rgba(63, 50, 30, .18);
@@ -1817,3 +1817,80 @@ table.sha thead th:first-child { left: 0; z-index: 4; }
   width: 100%; font-size: 12.5px; padding: 6px 8px;
   border: 1px solid var(--line); border-radius: 3px; background: var(--paper); color: var(--ink);
 }
+
+/* ============================================================
+   可访问性与提示增补（焦点环 / 开关键盘可达 / 动效降级）
+   ============================================================ */
+[hidden] { display: none !important; }
+.field .field-label {
+  display: block;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  margin-bottom: 5px;
+  letter-spacing: .1em;
+}
+/* 开关：输入框视觉隐藏但可聚焦，焦点落在轨道上 */
+.switch { position: relative; }
+.switch input {
+  display: block;
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: 0; padding: 0;
+  opacity: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.switch input:focus-visible + .track {
+  outline: 2px solid var(--cinnabar);
+  outline-offset: 2px;
+}
+/* 全局可见焦点环（覆盖各处 outline:none） */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible,
+.field input[type=date]:focus-visible,
+.field select:focus-visible,
+.ts-select:focus-visible {
+  outline: 2px solid var(--cinnabar);
+  outline-offset: 2px;
+}
+.btn-clear {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  color: var(--ink-2);
+  font-size: 12px;
+  padding: 6px 12px;
+  border-radius: 3px;
+}
+.btn-clear:hover { border-color: var(--cinnabar-2); color: var(--cinnabar); }
+#rangeNotice { margin: 0 0 12px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---- v10 移动端与页脚 ---- */
+.site-foot { text-align:center; color:var(--ink-3); font-size:12px; padding:18px 14px 30px; letter-spacing:.06em; }
+html,body { overflow-x:hidden; }
+img,table { max-width:100%; }
+.table-wrap,.tbl-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+p,li,td,th { overflow-wrap:break-word; }
+@media (max-width:760px){
+  input[type="date"],input[type="time"],input[type="number"],input[type="text"],select,textarea { font-size:16px; }
+  .fav-star { padding:10px 12px; font-size:18px; }
+  .zm-del { width:40px; height:40px; }
+  .cmp-del { padding:11px 4px; }
+  .drawer-close { width:42px; height:42px; }
+  .nav button { padding:11px 12px; }
+  .zm-add { padding:11px; }
+}
+@media print { .site-foot { display:none; } }

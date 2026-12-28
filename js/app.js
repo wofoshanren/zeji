@@ -3,7 +3,7 @@
  * ============================================================ */
 (function () {
   'use strict';
-  var APP_VERSION = 'v15 · 2026-12-28'; /* 与 index.html 资源 ?v=15、页脚同步 */
+  var APP_VERSION = 'v15.1 · 2026-12-28'; /* 与 index.html 资源 ?v=151、页脚同步 */
 
   var C = window.ZeCalendar, S = window.ZeShensha, E = window.ZeEvents,
       Z = window.ZeZhuming, Q = window.ZeZuoshan;
@@ -158,12 +158,14 @@
   }
   /* 均时差（分钟）：真太阳时 = 北京时间 + 省级经度修正 + 均时差（按出生日期）。
      calendar.js 导出 ZeCalendar.equationOfTime(y,m,d)；不存在时守卫为 0，不报错。 */
-  function eotOf(b) {
-    if (!b || !C || typeof C.equationOfTime !== 'function') return 0;
-    var p = normalizeBirth(b);
-    if (!p.y || !p.m || !p.d) return 0;
-    var v = C.equationOfTime(p.y, p.m, p.d);
+  function eotForDate(y, m, d) {
+    if (!y || !m || !d || !C || typeof C.equationOfTime !== 'function') return 0;
+    var v = C.equationOfTime(y, m, d);
     return (typeof v === 'number' && isFinite(v)) ? v : 0;
+  }
+  function eotOf(b) {
+    var p = birthSolarDate(b);
+    return p ? eotForDate(p.y, p.m, p.d) : 0;
   }
   function tsOffsetFor(b) { return tsOffset() + eotOf(b); }
   function tsBaseLabel() {
@@ -177,6 +179,7 @@
       ? '1986–1991 年夏令时期间钟点可能快 1 小时，请核对后手动减 1 小时再填' : '';
   }
   function fmtHM(m) {
+    m = Math.round(m);
     m = ((m % 1440) + 1440) % 1440;
     return pad(Math.floor(m / 60)) + ':' + pad(m % 60);
   }
@@ -185,6 +188,45 @@
     return (+p[0] || 0) * 60 + (+p[1] || 0);
   }
   function hourIdxOfMinutes(m) { return Math.floor((((m % 1440) + 1440 + 60) % 1440) / 120); }
+  function validClock(v) {
+    return (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)) ? v : '';
+  }
+  /* 旧数据只有时辰：按时辰中点约估（子00:00、丑02:00…亥22:00），不冒充准确钟点 */
+  function clockMidpoint(hour) {
+    return (hour != null && hour >= 0 && hour <= 11) ? fmtHM(hour * 120) : '';
+  }
+  /* 只取公历生日（不涉时辰），供均时差与 normalizeBirth 共用，避免互相递归 */
+  function birthSolarDate(b) {
+    if (!b || b.mode === 'year') return null;
+    if (b.cal === 'lunar') {
+      if (!b.ly || !b.lm || !b.ld) return null;
+      var j = C.fromLunar(b.ly, b.lm, b.ld, !!b.lleap);
+      if (j == null) return null;
+      var o = C.fromJDN(j);
+      return { y: o.y, m: o.m, d: o.d, fromLunar: true };
+    }
+    if (!b.y || !b.m || !b.d) return null;
+    return { y: b.y, m: b.m, d: b.d, fromLunar: false };
+  }
+  /* 出生有效分钟：有具体钟点用钟点（开真太阳时则加经度修正+均时差）；
+     只有旧时辰用中点；皆无返回 null。未开真太阳时，钟点直接定时辰。 */
+  function effectiveBirthMinutes(b) {
+    var clock = b ? validClock(b.clock) : '';
+    if (clock) {
+      var mins = minutesOf(clock);
+      if (tsActive()) {
+        var sd = birthSolarDate(b);
+        mins += tsOffset() + (sd ? eotForDate(sd.y, sd.m, sd.d) : 0);
+      }
+      return mins;
+    }
+    if (b && b.hour != null && b.hour >= 0 && b.hour <= 11) return b.hour * 120;
+    return null;
+  }
+  function derivedHour(b) {
+    var mins = effectiveBirthMinutes(b);
+    return mins == null ? -1 : hourIdxOfMinutes(mins);
+  }
   /* 某时辰在“钟表时间”上的起止（已按地区时差反推） */
   function clockRangeOfHour(i) {
     var off = tsOffset();
@@ -439,31 +481,36 @@
     return h;
   }
 
-  /* 把任意历法/模式的输入，统一成 buildPillars 需要的公历日期 */
+  /* 把任意历法/模式的输入，统一成 buildPillars 需要的公历日期。
+     具体钟点 p.clock 原样传 buildPillars（交节时刻以北京时间钟点分界）；
+     时柱时支 p.hour 由钟点分钟导出（开真太阳时先换算），旧数据只有时辰
+     则按中点约估并标 p.clockApprox。农历、公历同一口径。 */
   function normalizeBirth(b, role) {
     var p = {
-      y: null, m: null, d: null, hour: (b && b.hour != null ? b.hour : -1), full: false,
+      y: null, m: null, d: null, hour: -1, full: false,
       role: role || '', name: role || '', sex: sexOfRole(role || ''), mode: b ? (b.mode || 'full') : 'full'
     };
     if (!b) return p;
-    if (b.clock && /^\d{1,2}:\d{2}$/.test(b.clock)) p.clock = b.clock; /* 原始钟表时间，供交节时刻判定 */
-    p.lateZi = !!state.lateZi; /* buildPillars 若支持 opts.lateZi 直接生效；不支持时下方移日兜底 */
+    var clock = validClock(b.clock);
+    if (clock) p.clock = clock; /* 原始钟表时间（具体分钟），供交节时刻判定 */
+    else if (b.hour != null && b.hour >= 0 && b.hour <= 11) {
+      p.clockApprox = true;
+      p.clockMidpoint = clockMidpoint(b.hour);
+    }
+    p.hour = derivedHour(b);
+    p.lateZi = !!state.lateZi;
     if (p.mode === 'year') {
       if (b.y) p.y = b.y;
       return p;
     }
-    if (b.cal === 'lunar') {
-      if (!b.ly || !b.lm || !b.ld) return p;
-      var j = C.fromLunar(b.ly, b.lm, b.ld, !!b.lleap);
-      if (j == null) return p;
-      var o = C.fromJDN(j);
-      p.y = o.y; p.m = o.m; p.d = o.d; p.full = true; p.fromLunar = true;
-    } else {
-      if (!b.y || !b.m || !b.d) return p;
-      p.y = b.y; p.m = b.m; p.d = b.d; p.full = true;
-    }
-    /* 晚子时换日：23:00–23:59 出生按次日日柱（时干随次日日干起） */
-    if (state.lateZi && p.full && p.clock && +p.clock.slice(0, 2) === 23) {
+    var sd = birthSolarDate(b);
+    if (!sd) return p;
+    p.y = sd.y; p.m = sd.m; p.d = sd.d; p.full = true;
+    if (sd.fromLunar) p.fromLunar = true;
+    /* 晚子时换日：有效时间（开真太阳时为真太阳时）23:00–23:59 出生
+       按次日日柱、时干随次日日干起；旧数据只选子时按中点00:00论，不换日。 */
+    var eff = effectiveBirthMinutes(b);
+    if (state.lateZi && clock && eff != null && eff >= 1380 && eff < 1440) {
       var nd = new Date(p.y, p.m - 1, p.d + 1);
       p.y = nd.getFullYear(); p.m = nd.getMonth() + 1; p.d = nd.getDate();
       p.hour = 0; p.lateZiShifted = true;
@@ -587,27 +634,25 @@
             + '</div>'
             + (b.lleap && b.lm ? '<p class="zm-leap-line"><span class="zm-leap-badge">闰' + LUNAR_MONTH[b.lm - 1] + '月</span> 已选闰月，请核对不是平月生日</p>' : '');
         } else {
-          html += '<div class="zm-lab">公历生日（阳历／新历）</div><div class="zm-row">'
+          html += '<div class="zm-lab">公历生日（阳历／新历）</div>'
             + '<input type="date" class="zm-date" data-slot="' + i + '" min="1900-02-01" max="' + todayStr() + '"'
-            + (b.y && b.m && b.d ? ' value="' + b.y + '-' + pad(b.m) + '-' + pad(b.d) + '"' : '') + '>'
-            + '<select class="zm-hour" data-slot="' + i + '"><option value="-1">时辰不详</option>';
-          for (var h = 0; h < 12; h++) {
-            html += '<option value="' + h + '"' + (b.hour === h ? ' selected' : '') + '>' + HOUR_LABEL[h] + '</option>';
-          }
-          html += '</select></div>'
-            + '<div class="zm-row zm-clockrow"><span class="zm-lab2">钟点</span>'
-            + '<input type="time" class="zm-clock" data-slot="' + i + '" value="' + escapeHtml(b.clock || '') + '" title="填了钟点，可按地区时差换算真太阳时">'
-            + '<span class="zm-ts" data-ts="' + i + '"></span></div>';
+            + (b.y && b.m && b.d ? ' value="' + b.y + '-' + pad(b.m) + '-' + pad(b.d) + '"' : '') + '>';
         }
 
-        if (cal === 'lunar') {
-          html += '<div class="zm-row" style="margin-top:6px"><span class="zm-lab2">出生时辰</span>'
-            + '<select class="zm-hour" data-slot="' + i + '"><option value="-1">时辰不详</option>';
-          for (var h2 = 0; h2 < 12; h2++) {
-            html += '<option value="' + h2 + '"' + (b.hour === h2 ? ' selected' : '') + '>' + HOUR_LABEL[h2] + '</option>';
-          }
-          html += '</select></div>';
+        /* 出生时间（公历、农历同）：可填具体钟点 HH:MM（如 23:28），
+           也可只快捷选时辰；填钟点自动显示所属时辰，快捷选时辰则清钟点。 */
+        var selHour = derivedHour(b);
+        html += '<div class="zm-lab zm-timelab">出生时间<span>可填具体钟点，如 23:28；只知时辰可快捷选</span></div>'
+          + '<div class="zm-timerow">'
+          + '<input type="time" class="zm-clock" data-slot="' + i + '" value="' + escapeHtml(validClock(b.clock)) + '"'
+          + ' aria-label="出生具体时间" title="填具体钟点，自动定时辰；开真太阳时则先换算再定时辰">'
+          + '<select class="zm-hour" data-slot="' + i + '" aria-label="出生时辰快捷选择" title="只知时辰时快捷选；改选时辰将清除具体钟点">'
+          + '<option value="-1"' + (selHour < 0 ? ' selected' : '') + '>时辰不详</option>';
+        for (var h = 0; h < 12; h++) {
+          html += '<option value="' + h + '"' + (selHour === h ? ' selected' : '') + '>' + HOUR_LABEL[h] + '</option>';
         }
+        html += '</select></div>'
+          + '<p class="zm-timehint"><span class="zm-ts" data-ts="' + i + '"></span></p>';
       }
 
       html += '<p class="zm-out" data-out="' + i + '"></p>'
@@ -641,12 +686,11 @@
         var b = state.births[i] || {};
         if (el.classList.contains('zm-hour')) {
           b.hour = +el.value;
-          if (b.hour >= 0) b.clock = '';      // 手选时辰即不再用钟点换算
+          b.clock = '';      // 快捷选时辰（含不详）即不再用具体钟点，按时辰中点约估
         } else if (el.classList.contains('zm-clock')) {
-          b.clock = el.value || '';
-          if (b.clock && tsActive()) {
-            b.hour = hourIdxOfMinutes(minutesOf(b.clock) + tsOffsetFor(b));
-          }
+          b.clock = validClock(el.value);
+          if (b.clock) b.hour = derivedHour(b); /* 未开真太阳时亦由钟点分钟直接定时辰 */
+          /* 清空钟点则保留已定时辰，退回时辰中点约估 */
         } else if (el.classList.contains('zm-year')) {
           b.y = el.value ? +el.value : null;
           b.m = b.d = null; b.full = false; b.mode = 'year';
@@ -667,6 +711,7 @@
           else { var q = v.split('-'); b.y = +q[0]; b.m = +q[1]; b.d = +q[2]; b.full = true; }
         }
         if (b.hour == null) b.hour = -1;
+        if (validClock(b.clock)) b.hour = derivedHour(b);
         if (!b.cal) b.cal = 'solar';
         state.births[i] = b;
         saveBirths();
@@ -695,6 +740,7 @@
         }
         b.cal = target; b.mode = 'full';
         if (b.hour == null) b.hour = -1;
+        if (validClock(b.clock)) b.hour = derivedHour(b); /* 换历法不丢具体钟点 */
         state.births[i] = b;
         saveBirths();
         buildZmForm(E.BY_ID[state.eventId]);
@@ -833,26 +879,49 @@
         + (dateLine ? '<br>' + dateLine : '');
     });
 
-    /* 钟点换算提示 */
+    /* 出生时间提示：具体钟点自动显示所属时辰；旧时辰显示中点约估。
+       同时把快捷时辰下拉与钟点框同步到当前口径（真太阳时切换后亦然）。 */
     $$('#zmHost .zm-ts').forEach(function (el) {
-      var i = +el.dataset.ts, b = state.births[i];
-      if (!b || !b.clock) { el.textContent = ''; return; }
+      var i = +el.dataset.ts, b = state.births[i] || {};
+      var card = el.closest('.zm-card');
+      var hourSel = card ? card.querySelector('.zm-hour') : null;
+      var clockInp = card ? card.querySelector('.zm-clock') : null;
+      var clock = validClock(b.clock);
+      var hz = derivedHour(b);
+      if (hourSel) hourSel.value = String(hz);
+      if (clockInp && document.activeElement !== clockInp) clockInp.value = clock;
       var dw = dstWarn(b);
-      if (!tsActive()) { el.textContent = '选地区或填经度后换算' + (dw ? '；' + dw : ''); el.className = 'zm-ts mut'; return; }
-      var eot = eotOf(b);
-      var trueM = minutesOf(b.clock) + tsOffset() + eot;
-      el.textContent = '真太阳 ' + fmtHM(trueM) + '（含均时差 ' + (eot >= 0 ? '+' : '') + Math.round(eot) + ' 分）→ '
-        + C.ZHI[hourIdxOfMinutes(trueM)] + '时' + (dw ? '；' + dw : '');
-      el.className = 'zm-ts';
+      var txt = '', mut = false;
+      if (clock) {
+        if (tsActive()) {
+          var eot = eotOf(b);
+          var trueM = minutesOf(clock) + tsOffset() + eot;
+          txt = clock + ' 真太阳 ' + fmtHM(trueM) + '（含均时差 ' + (eot >= 0 ? '+' : '') + Math.round(eot) + ' 分）→ '
+            + C.ZHI[hz] + '时（' + HOUR_RANGES[hz] + '）';
+        } else {
+          txt = clock + ' 属' + C.ZHI[hz] + '时（' + HOUR_RANGES[hz] + '）';
+        }
+        var eff = effectiveBirthMinutes(b);
+        if (eff != null && eff >= 1380 && eff < 1440) {
+          txt += state.lateZi ? '；晚子时换日已开，按次日日柱排' : '；晚子时未换日，按当日日柱排';
+        }
+      } else if (hz >= 0) {
+        txt = '已选' + C.ZHI[hz] + '时（' + HOUR_RANGES[hz] + '），按中点 ' + clockMidpoint(hz) + ' 约估；可填具体钟点';
+        mut = true;
+      } else {
+        txt = '时辰不详，可填具体钟点或快捷选时辰';
+        mut = true;
+      }
+      el.textContent = txt + (dw ? '；⚠ ' + dw : '');
+      el.className = 'zm-ts' + (mut ? ' mut' : '');
     });
   }
 
-  /* 真太阳时：把已存钟点重算为时辰 */
+  /* 把已存具体钟点重算为时辰（真太阳时开关/地区/经度变化后调用；
+     关真太阳时则回到钟点本身定时辰） */
   function applyAllClocks(persist) {
     state.births.forEach(function (b) {
-      if (b && b.clock && tsActive()) {
-        b.hour = hourIdxOfMinutes(minutesOf(b.clock) + tsOffsetFor(b));
-      }
+      if (b && validClock(b.clock)) b.hour = derivedHour(b);
     });
     if (persist !== false) saveBirths();
   }

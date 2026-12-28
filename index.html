@@ -20,7 +20,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="择吉一本通">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="css/style.css?v=15">
+<link rel="stylesheet" href="css/style.css?v=151">
 </head>
 <body>
 
@@ -107,7 +107,7 @@
             <button type="button" class="ts-lon-clear" id="tsLonClear">清除</button>
           </div>
           <p class="micro ts-tip" id="tsLonTip">填经度则按 (经度−120)×4 分精确换算，覆盖省级约值</p>
-          <p class="micro ts-tip">开启后同时用于「公历出生钟点」与「择日十二时辰」当地钟表时间换算。</p>
+          <p class="micro ts-tip">开启后同时用于主命出生钟点（公历、农历皆可填具体时间，如 23:28）与「择日十二时辰」当地钟表时间换算；未开启时出生钟点直接定时辰。</p>
           <div class="ts-row">
             <label class="switch switch-mini">
               <input type="checkbox" id="lateZiOn">
@@ -207,7 +207,7 @@
           <li>四柱：年柱以立春为界、月柱以十二节为界（五虎遁）、日柱以儒略日推干支、时柱以五鼠遁。</li>
           <li>建除十二神：日支与月建同支为「建」，顺行十二辰。</li>
           <li>黄黑道十二神：寅申月青龙起子、卯酉月起寅、辰戌月起辰、巳亥月起午、子午月起申、丑未月起戌。第六神协纪原文作「天德」，通行本多作「宝光」，系同一神之异文（协纪为别于月内天德而别名宝光），与月德天德非同一神。</li>
-          <li>口径说明：本站日期以北京时间为准；节气按交节时刻切换（v10 起），主命生于立春或节气交节当日者，年柱、月柱以交节时刻前后分界。23 时子时默认按当日日柱起时（晚子时不换日）；主命区可开「晚子时换日」，开后 23:00–23:59 出生按次日日柱排柱。日课交节当日卡片与详情标注交节时刻，交节前用事属上一节气月建，宜避开交节前后。只填出生年者，若在立春（约 2 月 4 日）前出生，年命属上一年，请选上一年。杨公忌为后世通书民俗口径，《钦定协纪辨方书》卷三十六《辨讹》已明驳之，本站仅作民俗提示，不作一票否决。</li>
+          <li>口径说明：本站日期以北京时间为准；节气按交节时刻切换（v10 起），主命生于立春或节气交节当日者，年柱、月柱以交节时刻前后分界。主命完整生日可填具体出生钟点（如 23:28，公历、农历皆可），自动定时辰并以具体分钟判交节前后；只知时辰可快捷选，按时辰中点约估。23 时子时默认按当日日柱起时（晚子时不换日）；主命区可开「晚子时换日」，开后有效时间 23:00–23:59 出生按次日日柱排柱（开真太阳时以真太阳时论）。日课交节当日卡片与详情标注交节时刻，交节前用事属上一节气月建，宜避开交节前后。只填出生年者，若在立春（约 2 月 4 日）前出生，年命属上一年，请选上一年。杨公忌为后世通书民俗口径，《钦定协纪辨方书》卷三十六《辨讹》已明驳之，本站仅作民俗提示，不作一票否决。</li>
           <li>通行/代码设定说明：杨公忌十三日、五离起例（申酉日）为通书通行口径，《择吉一本通》原书未载其起例；本站评分分值与吉凶分级（lv 分级、一票否决封顶等）为代码量化设定，原书仅有「大煞避之、中煞制化、小煞不必制化」之定性原则，无分值。补龙、扶山、相主日评分默认判年月日三柱；在日课详情点选时辰，即以时支重算四柱分（协纪四柱八字法）。填罗盘度数者，分金判定并入扶山分，孤虚空亡分金于风水类大扣。真太阳时换算 = 北京时间 + 经度修正（填东经度数则按 (经度−120)×4 分，否则用原书第 176 页省级表约值）+ 按出生日期的均时差（全年约 −14～+16 分钟）；1986–1991 年夏令时期间出生者钟点可能快 1 小时，本站只提示不自动扣除。</li>
         </ul>
         <p><b>闰月口径</b>——协纪与原书对闰月多未逐项明言，本站现行取法如下，不把闰月一概当平月、也不一概跳过：</p>
@@ -294,7 +294,7 @@
   </section>
 
 </main>
-<footer class="site-foot">择吉一本通 · 正五行择日推演　v15 · 2026-12-28 更新</footer>
+<footer class="site-foot">择吉一本通 · 正五行择日推演　v15.1 · 2026-12-28 更新</footer>
 
 <!-- 日课详情抽屉 -->
 <div class="overlay" id="overlay"></div>
@@ -317,11 +317,11 @@
   <div class="cmp-body" id="cmpBody"></div>
 </aside>
 
-<script src="js/calendar.js?v=15"></script>
-<script src="js/zuoshan.js?v=15"></script>
-<script src="js/zhuming.js?v=15"></script>
-<script src="js/shensha.js?v=15"></script>
-<script src="js/events.js?v=15"></script>
-<script src="js/app.js?v=15"></script>
+<script src="js/calendar.js?v=151"></script>
+<script src="js/zuoshan.js?v=151"></script>
+<script src="js/zhuming.js?v=151"></script>
+<script src="js/shensha.js?v=151"></script>
+<script src="js/events.js?v=151"></script>
+<script src="js/app.js?v=151"></script>
 </body>
 </html>

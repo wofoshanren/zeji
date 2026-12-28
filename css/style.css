@@ -2089,3 +2089,15 @@ body.no-save #zmHost .zm-card { border-style: dashed; }
 .leap-tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .leap-tbl{min-width:560px}
 .leap-tbl td:first-child{white-space:normal;min-width:150px}
+
+/* ---- 主命出生时间：具体钟点 + 时辰快捷选（v15.1） ---- */
+.zm-timelab { margin-top: 7px; }
+.zm-timelab span { margin-left: 6px; font-size: 10.5px; color: var(--ink-3); letter-spacing: 0; }
+.zm-timerow { display: grid; grid-template-columns: 118px 1fr; gap: 6px; }
+.zm-timerow .zm-clock { width: 100%; box-sizing: border-box; padding: 6px 7px; font-size: 12.5px; }
+.zm-timerow .zm-hour { width: 100%; box-sizing: border-box; }
+.zm-timehint { margin: 4px 0 0; line-height: 1.5; }
+@media (max-width: 520px) {
+  .zm-timerow { grid-template-columns: 108px 1fr; }
+  .zm-timerow .zm-clock, .zm-timerow .zm-hour { font-size: 16px; } /* 防 iOS 聚焦缩放 */
+}

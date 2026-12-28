@@ -94,6 +94,22 @@
     return false;
   }
 
+
+  /* 时柱（四柱法）：opts.hourZhi 0-11 传入则成四柱判定，未传维持三柱。
+     协纪卷33-34补龙扶山相主通篇四柱八字（「补龙全在四柱地支」），
+     本站日评分默认三柱，选定时辰后可传 hourZhi 按四柱成局。 */
+  function pillarsOf(info, opts) {
+    var ps = [
+      { l: '年', gz: info.gz.year },
+      { l: '月', gz: info.gz.month },
+      { l: '日', gz: info.gz.day }
+    ];
+    if (opts && opts.hourZhi != null && opts.hourZhi >= 0 && opts.hourZhi <= 11) {
+      ps.push({ l: '时', gz: C.hourGanZhi(info.gz.day.gan, opts.hourZhi) });
+    }
+    return ps;
+  }
+
   /* 扶山判定：info 为 dayInfo 结果，shan 为二十四山之一，ss 为当日神煞
      opts.jian 为兼山（所兼之邻山），opts.deg 为兼度（仅记录） */
   function analyze(info, shan, ss, opts) {
@@ -102,11 +118,8 @@
     var gong = GONG_OF[shan], wx = WX_OF[shan];
     var hits = [], veto = [], notes = [], adj = 0;
 
-    var ps = [
-      { l: '年', gz: info.gz.year },
-      { l: '月', gz: info.gz.month },
-      { l: '日', gz: info.gz.day }
-    ];
+    var ps = pillarsOf(info, opts);
+    notes.push(ps.length === 4 ? '扶山按四柱（年月日时）判定（协纪四柱法）。' : '扶山按三柱（年月日）判定，选定时辰后可按四柱。');
     var chong = (gong + 6) % 12;
     /* 「四墓之山，不冲则不开」专指辰戌丑未四山；
        乾坤艮巽虽同宫于墓库，书归入「其余各山最忌支冲」，不作开山之例。 */
@@ -142,7 +155,7 @@
         }
       } else {
         chongList.forEach(function (p) {
-          var w = p.l === '日' ? 20 : p.l === '月' ? 12 : 8;
+          var w = p.l === '日' ? 20 : p.l === '月' ? 12 : p.l === '时' ? 6 : 8;
           adj -= w;
           hits.push({
             t: 'bad', k: p.l + '支冲山', w: w,
@@ -175,7 +188,7 @@
     ps.forEach(function (p) {
       var gw = C.GAN_WUXING[p.gz.gan];
       if (KE[gw] === wx) {
-        var w = p.l === '日' ? 20 : p.l === '月' ? 10 : 8;
+        var w = p.l === '日' ? 20 : p.l === '月' ? 10 : p.l === '时' ? 6 : 8;
         adj -= w;
         hits.push({
           t: 'bad', k: p.l + '干克山', w: w,
@@ -288,7 +301,7 @@
       hits.push({
         t: 'bad', k: '龙家三煞', w: 12,
         d: '坐山' + shan + '之三煞方' + longSha.map(function (z) { return C.ZHI[z]; }).join('')
-          + '三字全见于日课年月日三柱，原书云「三字全忌、单字不忌」。'
+          + '三字全见于日课' + (ps.length === 4 ? '四柱' : '年月日三柱') + '，原书云「三字全忌、单字不忌」。'
       });
     }
     /* 向犯太岁：协纪卷34「太岁可坐不可向，三煞可向不可坐」 */
@@ -343,27 +356,24 @@
     adj = Math.max(-40, Math.min(24, Math.round(adj)));
     return {
       shan: shan, xiang: xiangOf(shan), gong: gong, gongName: C.ZHI[gong],
-      wx: wx, mu: mu, bu: buBest,
+      wx: wx, mu: mu, bu: buBest, pillars: ps.length,
       hits: hits, veto: veto, notes: notes, adj: adj
     };
   }
 
   /* ---- 补龙判定（书第4章 p121–125《二十四龙补龙吉凶表》） ---- */
-  function analyzeLong(info, longShan) {
+  function analyzeLong(info, longShan, opts) {
     if (!longShan || !WX_OF[longShan]) return null;
     var gong = GONG_OF[longShan], wx = WX_OF[longShan];
     var chong = (gong + 6) % 12;
-    var ps = [
-      { l: '年', gz: info.gz.year },
-      { l: '月', gz: info.gz.month },
-      { l: '日', gz: info.gz.day }
-    ];
+    var ps = pillarsOf(info, opts || {});
     var hits = [], veto = [], adj = 0;
+    var notes = [ps.length === 4 ? '补龙按四柱（年月日时）成局判定（协纪卷33四柱法）。' : '补龙按三柱（年月日）判定，选定时辰后可按四柱成局。'];
 
     // 1. 冲龙
     var chongList = ps.filter(function (p) { return p.gz.zhi === chong; });
     chongList.forEach(function (p) {
-      var w = p.l === '日' ? 18 : p.l === '月' ? 10 : 7;
+      var w = p.l === '日' ? 18 : p.l === '月' ? 10 : p.l === '时' ? 6 : 7;
       adj -= w;
       hits.push({
         t: 'bad', k: p.l + '支冲龙', w: w,
@@ -440,7 +450,7 @@
 
     /* 3. 补龙余格（协纪卷33：四长生、四临官、临官帝旺、一气、月令旺衰；简单可判版）
        长生/临官支按龙五行阳干取：水申/亥、木亥/寅、火寅/巳、金巳/申、土申/巳（水土同宫）。
-       注：协纪四柱八字法，本站判年月日三柱，时柱未入成局（凡例明示）。 */
+       注：协纪四柱八字法；传 opts.hourZhi 时时柱入成局，未传判三柱。 */
     var CS = { '水': 8, '木': 11, '火': 2, '金': 5, '土': 8 };
     var LG = { '水': 11, '木': 2, '火': 5, '金': 8, '土': 5 };
     var csN = ps.filter(function (p) { return p.gz.zhi === CS[wx]; }).length;
@@ -451,8 +461,8 @@
     else if (lgN === 1) { adj += 3; hits.push({ t: 'good', k: '临官补龙', w: 3, d: '日课地支见' + wx + '龙临官' + C.ZHI[LG[wx]] + '，助龙气。' }); }
     var zhiSet = {}, ganSet = {};
     ps.forEach(function (p) { zhiSet[p.gz.zhi] = 1; ganSet[p.gz.gan] = 1; });
-    if (Object.keys(zhiSet).length === 1) { adj += 8; hits.push({ t: 'good', k: '地支一气', w: 8, d: '日课年月日三支同为' + C.ZHI[ps[0].gz.zhi] + '，协纪地支一气格。' }); }
-    else if (Object.keys(ganSet).length === 1) { adj += 6; hits.push({ t: 'good', k: '天干一气', w: 6, d: '日课年月日三干同为' + C.GAN[ps[0].gz.gan] + '，协纪天干一气格。' }); }
+    if (Object.keys(zhiSet).length === 1) { adj += 8; hits.push({ t: 'good', k: '地支一气', w: 8, d: '日课' + (ps.length === 4 ? '四柱' : '年月日三支') + '同为' + C.ZHI[ps[0].gz.zhi] + '，协纪地支一气格。' }); }
+    else if (Object.keys(ganSet).length === 1) { adj += 6; hits.push({ t: 'good', k: '天干一气', w: 6, d: '日课' + (ps.length === 4 ? '四柱' : '年月日三干') + '同为' + C.GAN[ps[0].gz.gan] + '，协纪天干一气格。' }); }
     /* 月令旺衰：协纪「龙气衰旺全看月令，必于三合月或临官月墓月」 */
     var mz = info.gz.month.zhi;
     var wangJu = JU.filter(function (g) { return (ROLE[wx] || {})[g.name] === '旺局'; })[0];
@@ -463,13 +473,71 @@
     }
 
     adj = Math.max(-28, Math.min(24, Math.round(adj)));
-    return { longShan: longShan, gong: gong, gongName: C.ZHI[gong], wx: wx, hits: hits, veto: veto, adj: adj };
+    return { longShan: longShan, gong: gong, gongName: C.ZHI[gong], wx: wx, hits: hits, veto: veto, notes: notes, pillars: ps.length, adj: adj };
+  }
+
+
+  /* ---- 120分金（通行旺相分金表） ----
+     二十四山每山15°均分五格，每格3°，共120分金。
+     起例：地支山阳支（子寅辰午申戌）五分金干甲丙戊庚壬，阴支（丑卯巳未酉亥）乙丁己辛癸，
+     自山界顺时针排；八干四维山同其前一位地支山（如癸同子、艮同丑），即以山宫地支配干。
+     吉凶：丙庚为旺、丁辛为相，可用；甲壬孤、乙癸虚、戊己空亡，不可用
+     （八卦纳干：乾纳甲壬孤阳、坤纳乙癸独阴、坎离纳戊己阴阳不化）。
+     流派差异：另有240分金、纳音分金等，线度与取舍不同，本站从通行120旺相分金。
+     分金纳音与仙命纳音生克：分金生仙命吉、仙命克分金吉、比和吉、分金克仙命凶。 */
+  var FJ_NAYIN = ['海中金','炉中火','大林木','路旁土','剑锋金','山头火','涧下水','城头土','白蜡金','杨柳木',
+    '泉中水','屋上土','霹雳火','松柏木','长流水','沙中金','山下火','平地木','壁上土','金箔金',
+    '覆灯火','天河水','大驿土','钗钏金','桑柘木','大溪水','沙中土','天上火','石榴木','大海水'];
+  function fenjinOf(deg) {
+    if (deg == null || !isFinite(deg)) return null;
+    var d = ((deg % 360) + 360) % 360;               // 0°=子山正中，顺时针
+    var mi = Math.floor(((d + 7.5) % 360) / 15);     // 0=子山
+    var shan = SHAN24[(mi + 1) % 24];
+    var gong = GONG_OF[shan];
+    var slot = Math.floor((((d - (mi * 15 - 7.5)) % 360) + 360) % 360 / 3); // 山内第几格0-4
+    var stems = (gong % 2 === 0) ? [0, 2, 4, 6, 8] : [1, 3, 5, 7, 9];
+    var gan = stems[slot];
+    var idx60 = ((6 * gan - 5 * gong) % 60 + 60) % 60;
+    var nayin = FJ_NAYIN[Math.floor(idx60 / 2)];
+    var wx = nayin.charAt(nayin.length - 1);
+    var ji = (gan === 2 || gan === 6) ? '旺' : (gan === 3 || gan === 7) ? '相'
+      : (gan === 0 || gan === 8) ? '孤' : (gan === 1 || gan === 9) ? '虚' : '空亡';
+    var usable = (ji === '旺' || ji === '相');
+    return {
+      deg: d, 山: shan, shan: shan, xiang: xiangOf(shan), slot: slot,
+      分金干支: C.GAN[gan] + C.ZHI[gong], ganzhi: C.GAN[gan] + C.ZHI[gong],
+      gan: gan, zhi: gong, 纳音: nayin, nayin: nayin, 五行: wx, wx: wx,
+      shanWx: WX_OF[shan], 气: ji, usable: usable,
+      吉凶提示: ji + '分金' + (usable ? '，可用（立向压丙丁庚辛）' : '，不可用（孤虚空亡）')
+    };
+  }
+  /* 分金与坐山/主命（仙命）纳音生克判定。mainNayinWx 可选，如 '金' */
+  function fenjinJudge(deg, mainNayinWx) {
+    var fj = fenjinOf(deg);
+    if (!fj) return null;
+    var hits = [], adj = 0;
+    if (fj.usable) { adj += 6; hits.push({ t: 'good', k: '旺相分金', w: 6, d: fj.分金干支 + '为' + fj.气 + '分金，立向可用。' }); }
+    else { adj -= 8; hits.push({ t: 'bad', k: '孤虚空亡分金', w: 8, d: fj.分金干支 + '为' + fj.气 + '分金，不可用，宜移线至丙丁庚辛。' }); }
+    // 与坐山五行
+    if (SHENG[fj.wx] === fj.shanWx) { adj += 4; hits.push({ t: 'good', k: '分金生山', w: 4, d: '分金纳音' + fj.nayin + '（' + fj.wx + '）生坐山' + fj.shan + '（' + fj.shanWx + '）。' }); }
+    else if (fj.wx === fj.shanWx) { adj += 3; hits.push({ t: 'good', k: '分金比山', w: 3, d: '分金纳音五行与坐山比和。' }); }
+    else if (KE[fj.wx] === fj.shanWx) { adj -= 5; hits.push({ t: 'bad', k: '分金克山', w: 5, d: '分金纳音' + fj.nayin + '（' + fj.wx + '）克坐山' + fj.shan + '（' + fj.shanWx + '）。' }); }
+    // 与主命/仙命纳音
+    if (mainNayinWx) {
+      if (SHENG[fj.wx] === mainNayinWx) { adj += 5; hits.push({ t: 'good', k: '分金生主命', w: 5, d: '分金纳音生主命纳音（' + mainNayinWx + '），吉。' }); }
+      else if (KE[mainNayinWx] === fj.wx) { adj += 4; hits.push({ t: 'good', k: '主命克分金', w: 4, d: '主命纳音克分金纳音，吉（通例）。' }); }
+      else if (fj.wx === mainNayinWx) { adj += 4; hits.push({ t: 'good', k: '分金比主命', w: 4, d: '分金纳音与主命纳音比和，吉。' }); }
+      else if (KE[fj.wx] === mainNayinWx) { adj -= 6; hits.push({ t: 'bad', k: '分金克主命', w: 6, d: '分金纳音克主命纳音（' + mainNayinWx + '），凶不可用。' }); }
+      else { hits.push({ t: 'note', k: '分金泄主命', w: 0, d: '主命纳音生分金纳音，泄气，次吉。' }); }
+    }
+    return { fenjin: fj, adj: adj, hits: hits,
+      verdict: adj >= 6 ? '吉' : adj >= 0 ? '可用' : '不宜' };
   }
 
   global.ZeZuoshan = {
     SHAN24: SHAN24, WX_OF: WX_OF, GONG_OF: GONG_OF, MU: MU,
     SANHE: SANHE, HAI: HAI, SHENG: SHENG, KE: KE,
-    analyze: analyze, analyzeLong: analyzeLong, xiangOf: xiangOf, isMu: isMu,
+    analyze: analyze, analyzeLong: analyzeLong, fenjinOf: fenjinOf, fenjinJudge: fenjinJudge, xiangOf: xiangOf, isMu: isMu,
     sanHeOf: sanHeOf, sanShaOf: sanShaOf, yimaOf: yimaOf, isXing: isXing,
     chongZhi: function (gong) { return (gong + 6) % 12; },
     GUIREN: GUIREN, LU: LU

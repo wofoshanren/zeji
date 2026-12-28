@@ -11,7 +11,13 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="theme-color" content="#8c2b22">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%238c2b22'/%3E%3Ctext x='16' y='23' font-size='19' text-anchor='middle' fill='%23fff8ef' font-family='serif'%3E擇%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=10">
+<link rel="manifest" href="manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="择吉一本通">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body>
 
@@ -24,6 +30,7 @@
     </div>
   </div>
   <nav class="nav" id="nav">
+    <button data-view="today">今　日</button>
     <button class="active" data-view="pick">择　日</button>
     <button data-view="tables">神煞速查</button>
     <button data-view="essence">择日要诀</button>
@@ -32,6 +39,15 @@
 </header>
 
 <main>
+
+  <!-- ============ 今日黄历 ============ -->
+  <section id="view-today" class="view">
+    <div class="page-head">
+      <h2>今日黄历</h2>
+      <p>当日干支、建除、黄黑道、神煞与宜忌总览。宜忌按本站二十七类用事逐项评分汇总（未合主命坐山），大事仍请到「择日」页合命推演。</p>
+    </div>
+    <div id="todayHost"></div>
+  </section>
 
   <!-- ============ 择日 ============ -->
   <section id="view-pick" class="view active">
@@ -71,6 +87,7 @@
 
         <div class="ctrl-block">
           <h2 class="ctrl-title"><span>三</span>主命<span class="hint" id="zmHint"></span></h2>
+          <div id="profileBar" class="profile-bar"></div>
           <div class="ts-row">
             <label class="switch switch-mini">
               <input type="checkbox" id="tsOn">
@@ -81,6 +98,13 @@
               <option value="">地区（时差）</option>
             </select>
           </div>
+          <div class="ts-lon-row">
+            <label for="tsLonNum">东经</label>
+            <input type="range" id="tsLonRange" min="73" max="135" step="0.1" value="120" aria-label="东经度数滑杆">
+            <input type="number" id="tsLonNum" min="73" max="135" step="0.1" inputmode="decimal" placeholder="经度°" aria-label="东经度数">
+            <button type="button" class="ts-lon-clear" id="tsLonClear">清除</button>
+          </div>
+          <p class="micro ts-tip" id="tsLonTip">填经度则按 (经度−120)×4 分精确换算，覆盖省级约值</p>
           <p class="micro ts-tip">开启后同时用于「公历出生钟点」与「择日十二时辰」当地钟表时间换算。</p>
           <div id="zmHost"></div>
           <p class="micro" id="zmNote"></p>
@@ -121,6 +145,11 @@
       <h2>神煞速查</h2>
       <p>下表依《择吉一本通》第三章所载月干吉神表、月支吉神表、月支凶煞表、年干年支神煞表整理；「女命利月」一张取自嫁娶择日章。列首为月建，格中天干看日干、地支看日支；两字者为干支同参。年家「岁破、丧门、吊客、灾煞、岁煞」书中属「所理之方」，另列为方位煞，只用于扶山。</p>
     </div>
+    <div class="tbl-search">
+      <label for="tblSearch">速查搜索</label>
+      <input type="search" id="tblSearch" placeholder="输入神煞名或干支，如：天德、甲子、红沙" autocomplete="off">
+      <span class="micro" id="tblSearchCount" role="status"></span>
+    </div>
     <div class="tbl-switch" id="tblSwitch">
       <button class="on" data-tbl="lucky">月　吉　神</button>
       <button data-tbl="unlucky">月　凶　煞</button>
@@ -160,7 +189,7 @@
           <li>建除十二神：日支与月建同支为「建」，顺行十二辰。</li>
           <li>黄黑道十二神：寅申月青龙起子、卯酉月起寅、辰戌月起辰、巳亥月起午、子午月起申、丑未月起戌。第六神协纪原文作「天德」，通行本多作「宝光」，系同一神之异文（协纪为别于月内天德而别名宝光），与月德天德非同一神。</li>
           <li>口径说明：本站日期以北京时间为准；节气按交节时刻切换（v10 起），主命生于立春或节气交节当日者，年柱、月柱以交节时刻前后分界。23 时子时本站按当日日柱起时（晚子时不换日），23:00 后出生者请留意此口径。只填出生年者，若在立春（约 2 月 4 日）前出生，年命属上一年，请选上一年。杨公忌为后世通书民俗口径，《钦定协纪辨方书》卷三十六《辨讹》已明驳之，本站仅作民俗提示，不作一票否决。</li>
-          <li>通行/代码设定说明：杨公忌十三日、五离起例（申酉日）为通书通行口径，《择吉一本通》原书未载其起例；本站评分分值与吉凶分级（lv 分级、一票否决封顶等）为代码量化设定，原书仅有「大煞避之、中煞制化、小煞不必制化」之定性原则，无分值。补龙、扶山、相主在日评分中判年月日三柱（时辰另在时辰详情中判），与协纪四柱八字俱论之法有别，时柱冲命等不入日分否决。真太阳时换算 = 北京时间 + 省级经度修正（原书第 176 页表）+ 按出生日期的均时差（全年约 −14～+16 分钟）；1986–1991 年夏令时期间出生者钟点可能快 1 小时，本站只提示不自动扣除。</li>
+          <li>通行/代码设定说明：杨公忌十三日、五离起例（申酉日）为通书通行口径，《择吉一本通》原书未载其起例；本站评分分值与吉凶分级（lv 分级、一票否决封顶等）为代码量化设定，原书仅有「大煞避之、中煞制化、小煞不必制化」之定性原则，无分值。补龙、扶山、相主在日评分中判年月日三柱（时辰另在时辰详情中判），与协纪四柱八字俱论之法有别，时柱冲命等不入日分否决。真太阳时换算 = 北京时间 + 经度修正（填东经度数则按 (经度−120)×4 分，否则用原书第 176 页省级表约值）+ 按出生日期的均时差（全年约 −14～+16 分钟）；1986–1991 年夏令时期间出生者钟点可能快 1 小时，本站只提示不自动扣除。</li>
         </ul>
       </article>
       <article>
@@ -198,7 +227,7 @@
           <li><b>山头化解</b>——「山头有煞怎奈何，贵人禄马喜相过；三奇诸德能降煞」，取三奇（乙丙丁）、天德月德岁德、天乙贵人、禄、驿马到山；「只可用化解而不可用制」。</li>
           <li><b>山家三煞</b>——年、月三煞方（申子辰煞南、寅午戌煞北、亥卯未煞西、巳酉丑煞东）不可轻犯。</li>
         </ul>
-        <p>坐山资料按<b>阳宅／阴宅</b>两桶分别存于本机，切换事由不串用。已另设可选之<b>来龙入首（二十四龙补龙）</b>，填之即可依第四章推演旺局、相局、财局、泄局、煞局及吉中反凶；<b>分金度数仍未收</b>，龙重于山之义，读者当自参。</p>
+        <p>坐山资料按<b>阳宅／阴宅</b>两桶分别存于本机，切换事由不串用。已另设可选之<b>来龙入首（二十四龙补龙）</b>，填之即可依第四章推演旺局、相局、财局、泄局、煞局及吉中反凶；坐山区可填罗盘度数定<b>分金</b>并自动定坐山；龙重于山之义，读者当自参。</p>
       </article>
       <article>
         <h3>五、吉凶评分的取法</h3>
@@ -218,7 +247,7 @@
         <h3>六、须留意者</h3>
         <ul>
           <li>评分是对书中宜忌的<strong>量化近似</strong>，用于在数十日中快速筛出可用之日，不能替代择日师对来龙、分金、仙命的现场推算。</li>
-          <li>本站已收<strong>二十四山坐向与正五行</strong>，故「<strong>扶山</strong>」可以推演；若再选填「<strong>来龙入首</strong>」，可一并推演「<strong>补龙</strong>」；惟<strong>分金度数、仙命纳音、三合联珠</strong>仍未收，尚不能替代现场堪舆。</li>
+          <li>本站已收<strong>二十四山坐向与正五行</strong>，故「<strong>扶山</strong>」可以推演；若再选填「<strong>来龙入首</strong>」，可一并推演「<strong>补龙</strong>」；惟<strong>仙命纳音、三合联珠</strong>仍未收（分金已可由度数定），尚不能替代现场堪舆。</li>
           <li>嫁娶已取女命利月（含纳婿以男命为主）、男命正冲妻星与正冲天官、女命正冲夫星与冲天嗣，另有「天狗」、「红鸾天喜」、「胎元」、「母腹」诸小忌未一一列入。</li>
           <li>五黄、戊己都天、阴府、大小月建、克山运等年家神煞本当配合流年通书查核；本站标出<strong>岁破（日）</strong>，并按坐山标出<strong>年、月三煞</strong>与<strong>岁破、灾煞、岁煞、丧门、吊客</strong>诸方位煞，其余年家小煞未一一列入。</li>
           <li><strong>隐私</strong>——本站为纯静态页面，<strong>无访问统计、无外部请求</strong>（不加载任何第三方脚本、字体或图片）；主命、坐山、收藏等资料<strong>只存于本机浏览器</strong>，不上传、不入分享链接，可在择日页「清除本机保存资料」一键删除。</li>
@@ -229,7 +258,7 @@
   </section>
 
 </main>
-<footer class="site-foot">择吉一本通 · 正五行择日推演　v10 · 2026-12-28 更新</footer>
+<footer class="site-foot">择吉一本通 · 正五行择日推演　v13 · 2026-12-28 更新</footer>
 
 <!-- 日课详情抽屉 -->
 <div class="overlay" id="overlay"></div>
@@ -252,11 +281,11 @@
   <div class="cmp-body" id="cmpBody"></div>
 </aside>
 
-<script src="js/calendar.js?v=10"></script>
-<script src="js/zuoshan.js?v=10"></script>
-<script src="js/zhuming.js?v=10"></script>
-<script src="js/shensha.js?v=10"></script>
-<script src="js/events.js?v=10"></script>
-<script src="js/app.js?v=10"></script>
+<script src="js/calendar.js?v=13"></script>
+<script src="js/zuoshan.js?v=13"></script>
+<script src="js/zhuming.js?v=13"></script>
+<script src="js/shensha.js?v=13"></script>
+<script src="js/events.js?v=13"></script>
+<script src="js/app.js?v=13"></script>
 </body>
 </html>

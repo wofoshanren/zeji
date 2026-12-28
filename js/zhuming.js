@@ -218,21 +218,27 @@
      注：日评分只判年月日三柱，时柱不在此判定，时辰吉凶在时辰详情单独判定，
      故时冲命不入日评分、也不入一票否决。
   */
-  var CHONG_W = { '年': 12, '月': 14, '日': 16 };
+  var CHONG_W = { '年': 12, '月': 14, '日': 16, '时': 6 };
   var TG_ALLOW = { house: 1, grave: 1 };   // 天罡四煞（协纪卷33）：「修忌宅长，葬忌化命及祭主」；购车无据，不扩展
 
   function analyze(info, list, opts) {
     opts = opts || {};
-    var out = { people: [], adj: 0, veto: [], yearNote: [], monthLuck: null,
-      notes: ['协纪补龙扶山相主为四柱八字法，本站日评分判年月日三柱，时柱在时辰详情另判，成局判定与四柱法有别'] };
+    var four = (opts.hourZhi != null && opts.hourZhi >= 0 && opts.hourZhi <= 11);
+    var out = { people: [], adj: 0, veto: [], yearNote: [], monthLuck: null, pillars: four ? 4 : 3,
+      notes: [four ? '相主按四柱（年月日时）判定（协纪卷33-34四柱八字法）。'
+                   : '协纪补龙扶山相主为四柱八字法，本站日评分判年月日三柱，传 hourZhi 可按四柱，时柱在时辰详情另判'] };
     if (!list || !list.length) return out;
 
-    // 日课三柱（年、月、日）；时柱见上注，不入日评分
+    // 日课柱：默认年月日三柱，opts.hourZhi 传入则四柱（协纪四柱法）
     var course = [
       { pos: '年', g: info.gz.year.gan, z: info.gz.year.zhi, name: info.gz.year.name, label: '太岁' },
       { pos: '月', g: info.gz.month.gan, z: info.gz.month.zhi, name: info.gz.month.name, label: '月建' },
       { pos: '日', g: info.gz.day.gan, z: info.gz.day.zhi, name: info.gz.day.name, label: '日辰' }
     ];
+    if (four) {
+      var hg = C.hourGanZhi(info.gz.day.gan, opts.hourZhi);
+      course.push({ pos: '时', g: hg.gan, z: hg.zhi, name: hg.name, label: '时辰' });
+    }
 
     list.forEach(function (p) {
       if (!p) return;
@@ -544,6 +550,58 @@
     return out;
   }
 
+  /* ---------- 时辰层判定 ----------
+     日评分判年月日三柱（见 analyze 注），时辰吉凶在此单独判，供选定日后择时。
+     依据协纪时辰通例：天乙贵人到时为贵人时、禄到时为禄时，皆吉时；
+     时支冲主命年支为时冲命，书云四冲中「时冲为轻」，只扣分不否决；
+     时支与日支六合、三合（半合）为合日，冲日支为破日。
+     分值以 60 为平、加减为代码设定，协纪无分值。 */
+  var SANHE_JU = [[8, 0, 4], [2, 6, 10], [5, 9, 1], [11, 3, 7]]; // 申子辰 寅午戌 巳酉丑 亥卯未
+  var LIUHE_H = { 0: 1, 1: 0, 2: 11, 11: 2, 3: 10, 10: 3, 4: 9, 9: 4, 5: 8, 8: 5, 6: 7, 7: 6 };
+  function analyzeHours(info, zmList) {
+    if (!info || !info.gz || !info.gz.day) return [];
+    var dG = info.gz.day.gan, dZ = info.gz.day.zhi;
+    var people = (zmList || []).filter(function (p) { return p && p.yearZhi != null; });
+    var out = [];
+    for (var z = 0; z < 12; z++) {
+      var hg = C.hourGanZhi(dG, z);
+      var adj = 0, notes = [];
+      if (GUIREN[dG].indexOf(z) >= 0) {
+        adj += 12;
+        notes.push('贵人时：日干' + GAN[dG] + '之天乙贵人在' + ZHI[z] + '，贵人到时，吉时');
+      }
+      if (LU[dG] === z) {
+        adj += 10;
+        notes.push('禄时：日干' + GAN[dG] + '之禄在' + ZHI[z] + '，禄到时，吉时');
+      }
+      people.forEach(function (p) {
+        if (mod(z - p.yearZhi, 12) === 6) {
+          adj -= 10;
+          notes.push('时冲命：时支' + ZHI[z] + '冲' + (p.name || '主命') + '年支' + ZHI[p.yearZhi] + '，书云四冲中「时冲为轻」，宜避');
+        }
+      });
+      if (LIUHE_H[dZ] === z) {
+        adj += 6;
+        notes.push('时支' + ZHI[z] + '与日支' + ZHI[dZ] + '六合，合日');
+      } else if (z !== dZ && SANHE_JU.some(function (ju) {
+        return ju.indexOf(z) >= 0 && ju.indexOf(dZ) >= 0;
+      })) {
+        adj += 6;
+        notes.push('时支' + ZHI[z] + '与日支' + ZHI[dZ] + '三合（半合），合日');
+      }
+      if (mod(z - dZ, 12) === 6) {
+        adj -= 10;
+        notes.push('时支' + ZHI[z] + '冲日支' + ZHI[dZ] + '，破日，宜避');
+      }
+      var score = Math.max(0, Math.min(100, 60 + adj));
+      out.push({
+        '支': ZHI[z], '干': GAN[hg.gan], '吉凶分': score, '按语': notes,
+        zhi: z, gan: hg.gan, name: hg.name, score: score, adj: adj, notes: notes
+      });
+    }
+    return out;
+  }
+
   global.ZeZhuming = {
     NAYIN: NAYIN, WIFE_STAR: WIFE_STAR, WIFE_CHONG: WIFE_CHONG,
     TIANGUAN: TIANGUAN, TIANGUAN_CHONG: TIANGUAN_CHONG,
@@ -552,7 +610,7 @@
     LIMA: LIMA, LIMA_KEY: LIMA_KEY,
     CHANGSHENG: CHANGSHENG, LU: LU, YANGREN: YANGREN, GUIREN: GUIREN, YIMA: YIMA,
     TIANGGANG: TIANGGANG, SHISHEN: SHISHEN, WXI: WXI, WXN: WXN, XING: XING, HAI: HAI, GANHE: GANHE,
-    buildPillars: buildPillars, monthLuck: monthLuck, analyze: analyze,
+    buildPillars: buildPillars, monthLuck: monthLuck, analyze: analyze, analyzeHours: analyzeHours,
     shiShen: shiShen, nayinOf: nayinOf, gzIndex: gzIndex
   };
 })(typeof window !== 'undefined' ? window : globalThis);

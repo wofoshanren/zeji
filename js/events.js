@@ -464,7 +464,87 @@
     qizang: '甲申 丙申 戊申 庚申 壬申 甲午 丙午 庚午 壬午 乙未 丁未 己未 辛未 癸未 乙酉 丁酉 己酉 辛酉 癸酉 戊戌 壬戌 己巳 癸巳'.split(' '),
   };
 
-  function extraGood(ev, info) {
+  /* 入宅三星·周堂·玉匣记（原书 p.17-18、p.21，校勘 B1a §2.5 高置信）；
+     权重 +6/+5/+5/+4 为代码设定，原书只列吉日无分值。
+     廿五日周堂列吉日而 p.17 又忌廿五迁徙，原书并存，reasons 并列呈现由读者自参。 */
+  var SANXING = [ /* 按月支三组：[煞贡, 人专, 直星] */
+    ['丁卯丙子乙酉甲午癸卯壬子辛酉', '辛未庚辰己丑戊戌丁未丙辰', '戊辰丁丑丙戌乙未甲辰癸丑壬戌'], /* 寅申巳亥月 */
+    ['丙寅乙亥甲申癸巳壬寅辛亥庚申', '庚午己卯戊子丁酉丙午乙卯', '丁卯丙子乙酉甲午癸卯壬子辛酉'], /* 子午卯酉月 */
+    ['乙丑甲戌癸未壬辰辛丑庚戌己未', '己巳戊寅丁亥丙申乙巳甲寅癸亥', '丙寅乙亥甲申癸巳壬寅辛亥庚申']  /* 辰戌丑未月 */
+  ];
+  var SANXING_NAMES = ['煞贡', '人专', '直星'];
+  var ZHOUTANG = { /* 入宅周堂（农历日，大小月按当月天数） */
+    30: [1, 5, 7, 9, 12, 13, 15, 17, 21, 23, 25, 28, 29],
+    29: [1, 2, 5, 7, 9, 13, 15, 17, 18, 21, 23, 25, 29]
+  };
+  var ANXIANG_ZHOUTANG = { /* 安香火周堂 */
+    30: [1, 2, 3, 6, 7, 9, 10, 11, 14, 15, 17, 18, 19, 22, 23, 25, 26, 27, 30],
+    29: [1, 2, 3, 5, 6, 9, 10, 11, 13, 14, 17, 18, 19, 21, 22, 25, 26, 27, 29]
+  };
+  var YUXIA = '甲子乙丑丙寅戊辰庚午丁丑戊寅乙酉庚寅壬辰癸巳乙未壬寅癸卯甲辰丙午辛亥癸丑丙辰丁巳壬戌';
+  function gzIn(str, gz) { for (var i = 0; i + 1 < str.length; i += 2) if (str.substr(i, 2) === gz) return true; return false; }
+
+
+  /* ---------- 周堂（原书 p.43-45 嫁娶/白虎/纳婿、p.55 安床、p.82 起灶、p.83 作灶） ----------
+     八位（作灶十二位）按农历大小月循环：大月顺行、小月逆行，初一为序列首位。
+     权重为代码设定，原书只分吉凶值位无分值。 */
+  var ZHOUTANG_SEQ = {
+    jiaqu:  { big: '夫姑堂翁第灶妇厨', small: '妇灶第翁堂姑夫厨', good: '厨灶堂第', bad: '夫妇', mid: '翁姑', page: 'p.43', name: '嫁娶周堂' },
+    baihu:  { big: '灶堂床死睡门路厨', small: '厨路门睡死床堂灶', good: '厨灶死睡', bad: '堂床路门', page: 'p.44', name: '白虎周堂' },
+    naxu:   { big: '夫姑第翁门灶厨户', small: '户厨灶门翁第姑夫', good: '第灶厨', bad: '户夫姑门翁', page: 'p.45', name: '纳婿周堂' },
+    anchuang:{ big: '平富疾凶地倒安病', small: '地凶疾富平病安倒', good: '平富地安', bad: '疾病凶倒', page: 'p.55', name: '安床周堂' },
+    qizao:  { big: '旺囤君富败绝臣衰', small: '败富君囤旺衰臣绝', good: '旺囤君富臣', bad: '衰败绝', page: 'p.82', name: '起灶周堂' },
+    zuozao: { big: ['柴米','油盐','蜻蜓','债禾','烟火','蚂蚁','田产','椒酱','大富','贫穷','冷灶','空亡'],
+              small: ['蚂蚁','烟火','债禾','蜻蜓','油盐','柴米','空亡','冷灶','贫穷','大富','椒酱','田产'],
+              good: ['柴米','油盐','大富','椒酱','田产'], bad: ['空亡','冷灶','蜻蜓','债禾','贫穷','蚂蚁','烟火'], page: 'p.83', name: '作灶周堂' }
+  };
+  function zhoutangPos(key, info) {
+    if (!info.lunar) return null;
+    var t = ZHOUTANG_SEQ[key]; if (!t) return null;
+    var seq = info.lunar.monthDays === 30 ? t.big : t.small;
+    var arr = typeof seq === 'string' ? seq.split('') : seq;
+    return arr[(info.lunar.day - 1) % arr.length];
+  }
+  function ztGood(key, info, w) {
+    var t = ZHOUTANG_SEQ[key], pos = zhoutangPos(key, info);
+    if (!pos) return null;
+    var good = typeof t.good === 'string' ? t.good.indexOf(pos) >= 0 : t.good.indexOf(pos) >= 0;
+    if (!good) return null;
+    return { name: t.name + '·值' + pos, w: w, desc: t.name + '吉日（原书 ' + t.page + '，农历' + (info.lunar.monthDays === 30 ? '大' : '小') + '月' + info.lunar.dayName + '值' + pos + '）。' };
+  }
+  function ztBad(key, info, lv, extraDesc) {
+    var t = ZHOUTANG_SEQ[key], pos = zhoutangPos(key, info);
+    if (!pos) return null;
+    var bad = typeof t.bad === 'string' ? t.bad.indexOf(pos) >= 0 : t.bad.indexOf(pos) >= 0;
+    var mid = t.mid && t.mid.indexOf(pos) >= 0;
+    if (!bad && !mid) return null;
+    return { name: t.name + '·值' + pos, level: mid ? 1 : lv,
+      desc: t.name + '值' + pos + '为' + (mid ? '妨（仪式时暂避翁姑可用）' : '凶') + '（原书 ' + t.page + '）' + (extraDesc || '') + '。' };
+  }
+
+  /* 八床（p.56 卸病/催丁）、八灶（p.81 催丁/催财利婚）：以年支、月支应期，
+     本站不知床向/灶向，只作应期提示按语，不计分（w=1 仅展示）。 */
+  var BACHUANG = {
+    '卸病': [['坎','卯','亥卯未'],['坤','酉','巳酉丑'],['震','子','申子辰'],['巽','午','寅午戌'],['乾','丑','巳酉丑'],['兑','未','亥卯未'],['艮','戌','寅午戌'],['离','辰','申子辰']],
+    '催丁': [['坎','午','寅午戌'],['坤','寅','寅午戌'],['震','午','寅午戌'],['巽','子','申子辰'],['乾','酉','巳酉丑'],['兑','亥','亥卯未'],['艮','申','申子辰'],['离','卯','亥卯未']]
+  };
+  var BAZAO = {
+    '催丁': [['坎','卯','亥卯未'],['坤','酉','巳酉丑'],['震','子','申子辰'],['巽','午','寅午戌'],['乾','丑','巳酉丑'],['兑','申','申子辰'],['艮','亥','亥卯未'],['离','巳','巳酉丑']],
+    '催财利婚': [['坎','巳','巳酉丑'],['坤','寅','寅午戌'],['震','午','寅午戌'],['巽','子','申子辰'],['乾','酉','巳酉丑'],['兑','亥','亥卯未'],['艮','申','申子辰'],['离','卯','亥卯未']]
+  };
+  function baYingQi(table, info, label, page) {
+    var out = [], yz = C.ZHI[info.gz.year.zhi], mz = C.ZHI[info.monthZhi];
+    Object.keys(table).forEach(function (kind) {
+      table[kind].forEach(function (r) {
+        if (r[1] === yz && r[2].indexOf(mz) >= 0)
+          out.push({ name: label + kind + '应期', w: 1, desc: '原书 ' + page + '：' + r[0] + label + '逢' + yz + '年、' + r[2] + '月' + kind + '，今正值应期（须合' + label + '向论，本站不知向位，只提示）。' });
+      });
+    });
+    return out;
+  }
+
+  function extraGood(ev, info, opts) {
+    opts = opts || {};
     var out = [];
     if (ev.goodLunar === 'menGuang' && info.lunar && !info.lunar.isLeap) {
       var dim = info.lunar.monthDays === 30 ? 30 : 29;
@@ -474,6 +554,32 @@
       }
     }
     var gzNow = C.GAN[info.gz.day.gan] + C.ZHI[info.gz.day.zhi];
+    if (ev.id === 'ruzai') {
+      var grp = [2, 8, 5, 11].indexOf(info.monthZhi) >= 0 ? 0
+        : [0, 6, 3, 9].indexOf(info.monthZhi) >= 0 ? 1 : 2;
+      for (var si = 0; si < 3; si++) {
+        if (gzIn(SANXING[grp][si], gzNow)) {
+          out.push({ name: '三星·' + SANXING_NAMES[si], w: 6,
+            desc: '入宅三星吉日（原书 p.17-18）：' + C.ZHI[info.monthZhi] + '月' + SANXING_NAMES[si] + '日。' });
+          break;
+        }
+      }
+      if (gzIn(YUXIA, gzNow)) {
+        out.push({ name: '玉匣记吉日', w: 5, desc: '玉匣记入宅吉日（原书 p.21）所列之日。' });
+      }
+      if (info.lunar) {
+        var dim2 = info.lunar.monthDays === 30 ? 30 : 29;
+        if (ZHOUTANG[dim2].indexOf(info.lunar.day) >= 0) {
+          out.push({ name: '入宅周堂', w: 5,
+            desc: '入宅周堂吉日（原书 p.21，农历' + (dim2 === 30 ? '大' : '小') + '月' + info.lunar.dayName + '）' +
+              (info.lunar.day === 25 ? '；惟书 p.17 又忌廿五迁徙，两说并存，宜自参。' : '。') });
+        }
+        if (ANXIANG_ZHOUTANG[dim2].indexOf(info.lunar.day) >= 0) {
+          out.push({ name: '安香火周堂', w: 4,
+            desc: '安香火周堂吉日（原书 p.21，农历' + (dim2 === 30 ? '大' : '小') + '月' + info.lunar.dayName + '），入宅安香火通用。' });
+        }
+      }
+    }
     if (DAJI[ev.id] && DAJI[ev.id].indexOf(gzNow) >= 0) {
       out.push({ name: '大吉日', w: 8, desc: '原书大吉日框所列之日；表注须避开与命主不利之日。' });
     }
@@ -489,10 +595,27 @@
           out.push({ name: '嫁娶小利日', w: 4, desc: '原书 p.46 每月嫁娶小利日表所列。' });
       }
     }
+
+    // 周堂吉位（嫁娶/白虎 p.43-44、纳婿 p.45 须 marryMode=naxu、安床 p.55、起灶/作灶 p.82-83）
+    if (ev.id === 'jiaqu') {
+      var zg1 = ztGood('jiaqu', info, 5); if (zg1) out.push(zg1);
+      var zg2 = ztGood('baihu', info, 4); if (zg2) out.push(zg2);
+      if (opts.marryMode === 'naxu') { var zg3 = ztGood('naxu', info, 5); if (zg3) out.push(zg3); }
+    }
+    if (ev.id === 'anchuang') {
+      var zg4 = ztGood('anchuang', info, 5); if (zg4) out.push(zg4);
+      out = out.concat(baYingQi(BACHUANG, info, '床', 'p.56'));
+    }
+    if (ev.id === 'anzao') {
+      var zg5 = ztGood('qizao', info, 4); if (zg5) out.push(zg5);
+      var zg6 = ztGood('zuozao', info, 4); if (zg6) out.push(zg6);
+      out = out.concat(baYingQi(BAZAO, info, '灶', 'p.81'));
+    }
     return out;
   }
 
-  function extraBad(ev, info, ss) {
+  function extraBad(ev, info, ss, opts) {
+    opts = opts || {};
     var out = [];
     // 农历缺失（范围外日期）时只跳过农历相关判定，纯干支忌日（丧车、五不归、绝烟等）照常判
     var dz = info.gz.day.zhi, dg = info.gz.day.gan;
@@ -602,6 +725,28 @@
       if (dz === yanDui) out.push({ name: '厌对', level: 2, desc: '月厌所冲之日，协纪卷十一嫁娶忌厌对。' });
       if (dz === 11) out.push({ name: '亥日', level: 2, desc: '协纪卷十一嫁娶忌亥日。' });
     }
+
+    // 周堂凶位：嫁娶值夫妇切不可用 lv3（p.30/43 周堂杀），白虎值凶可祭解 lv1（p.44），
+    // 纳婿 p.45、安床 p.55、起灶/作灶 p.82-83 值凶 lv2
+    if (ev.id === 'jiaqu') {
+      var zb1 = ztBad('jiaqu', info, 3, '；值夫妇日切不可用（周堂杀）'); if (zb1) out.push(zb1);
+      var zb2 = ztBad('baihu', info, 1, '；值凶可杀三牲祭白虎解'); if (zb2) out.push(zb2);
+      if (opts.marryMode === 'naxu') { var zb3 = ztBad('naxu', info, 2); if (zb3) out.push(zb3); }
+    }
+    if (ev.id === 'anchuang') { var zb4 = ztBad('anchuang', info, 2); if (zb4) out.push(zb4); }
+    if (ev.id === 'anzao') {
+      var zb5 = ztBad('qizao', info, 2); if (zb5) out.push(zb5);
+      var zb6 = ztBad('zuozao', info, 2); if (zb6) out.push(zb6);
+    }
+    // 破土（p.96）：土府即月建（神煞表异名，已入 ji/veto 不重复判）；重丧日即复日双干 lv2；
+    // 土瘟原书无起例表（UNKNOWN），不判
+    if (ev.id === 'potu') {
+      var lmP = C.mod(info.monthZhi - 2, 12) + 1;
+      var FURI = { 1:['甲','庚'],7:['甲','庚'],2:['乙','辛'],8:['乙','辛'],3:['戊','己'],9:['戊','己'],
+        6:['戊','己'],12:['戊','己'],4:['丙','壬'],10:['丙','壬'],5:['丁','癸'],11:['丁','癸'] };
+      if (FURI[lmP] && FURI[lmP].indexOf(GAN[dg]) >= 0)
+        out.push({ name: '重丧日', level: 2, desc: '破土忌重丧日（原书 p.96），即复日双干之日。' });
+    }
     if (ev.extra !== 'anzang') return out;
     // 重日：巳日、亥日
     if (dz === 5 || dz === 11) out.push({ name: '重日', level: 3, desc: '重丧之日，安葬大忌。' });
@@ -677,7 +822,7 @@
     /* extraBad 分轻重（依原书 p.136「大煞避之，中煞制或化之」）：
        lv>=3 大忌入否决、扣 16；lv===2 中煞扣 10 分不否决；lv===1 次级禁忌扣 6 分。
        例外：事项 veto 名单明列者（如购车之五不归）不论 lv 均入否决。 */
-    extraBad(ev, info, ss).forEach(function (o) {
+    extraBad(ev, info, ss, extraOpts).forEach(function (o) {
       var lv = o.level || 2;
       var w = lv >= 3 ? 16 : lv === 2 ? 10 : 6;
       B += w;
@@ -690,7 +835,7 @@
     var s = 57 + good - bad;
 
     // 事项专有吉日（如安门之门光星）
-    extraGood(ev, info).forEach(function (o) {
+    extraGood(ev, info, extraOpts).forEach(function (o) {
       s += o.w;
       reasons.push({ t: 'good', k: o.name, w: o.w, d: o.desc });
     });
@@ -726,6 +871,73 @@
           s += 5;
           reasons.push({ t: 'good', k: '命主天财', w: 5, d: '依书 p.11，老板年干' + C.GAN[bp.yearGan] + '见' + C.ZHI[dzNow] + '日为命主天财，开业大吉。' });
         }
+      }
+    }
+
+
+    // 满月核心法（p.59）：以小孩出生日干十二长生论，值长生/冠带/临官/帝旺/养为吉；
+    // 日干取主命小孩 riGan，未填完整生日则不出（不以年干冒充）
+    if (ev.id === 'manzui' && zm && zm.people && zm.people[0] && zm.people[0].pillars &&
+        zm.people[0].pillars.riGan != null && global.ZeZhuming) {
+      var kidGan = zm.people[0].pillars.riGan;
+      var csStart = global.ZeZhuming.CHANGSHENG[kidGan];
+      var yangGan = kidGan % 2 === 0;
+      var stageIdx = yangGan ? C.mod(info.gz.day.zhi - csStart, 12) : C.mod(csStart - info.gz.day.zhi, 12);
+      var STAGES = ['长生','沐浴','冠带','临官','帝旺','衰','病','死','墓','绝','胎','养'];
+      var stage = STAGES[stageIdx];
+      if (['长生','冠带','临官','帝旺','养'].indexOf(stage) >= 0) {
+        s += 7;
+        reasons.push({ t: 'good', k: '满月·日干' + stage, w: 7, d: '满月以小孩日干' + C.GAN[kidGan] + '十二长生为核心（原书 p.59），今值' + stage + '，吉。' });
+      } else if (['病','死','墓','绝'].indexOf(stage) >= 0) {
+        s -= 6;
+        reasons.push({ t: 'bad', k: '满月·日干' + stage, w: 6, d: '满月以小孩日干' + C.GAN[kidGan] + '十二长生为核心（原书 p.59），今值' + stage + '，不吉。' });
+      }
+    }
+    // 升学文昌三表（p.60）：本命文昌（学生日干）、流年文昌（当年年干）、天禄星（学生年干）
+    if (ev.id === 'shengxue') {
+      var WENCHANG60 = [5, 6, 8, 9, 8, 9, 11, 0, 2, 3]; // 甲巳乙午丙申丁酉戊申己酉庚亥辛子壬寅癸卯
+      var LIUNIAN_WC = [2, 10, 8, 6, 4, 2, 10, 8, 6, 4]; // 流年文昌日支：甲丙寅乙丙戌丙丙申丁丙午戊丙辰己丙寅庚丙戌辛丙申壬丙午癸丙辰
+      var TIANLU = [2, 3, 5, 6, 5, 6, 8, 9, 11, 0];     // 天禄星：甲寅乙卯丙巳丁午戊巳己午庚申辛酉壬亥癸子
+      if (info.gz.day.gan === 2 && info.gz.day.zhi === LIUNIAN_WC[info.gz.year.gan]) {
+        s += 5;
+        reasons.push({ t: 'good', k: '流年文昌日', w: 5, d: '升学文昌三表之流年文昌（原书 p.60，以当年年干' + C.GAN[info.gz.year.gan] + '查），今正得之。' });
+      }
+      if (zm && zm.people && zm.people[0] && zm.people[0].pillars) {
+        var sp = zm.people[0].pillars;
+        if (sp.riGan != null && info.gz.day.zhi === WENCHANG60[sp.riGan]) {
+          s += 6;
+          reasons.push({ t: 'good', k: '本命文昌贵人', w: 6, d: '升学文昌三表之本命文昌（原书 p.60，以学生日干' + C.GAN[sp.riGan] + '查），今值文昌' + C.ZHI[info.gz.day.zhi] + '。' });
+        }
+        if (info.gz.day.zhi === TIANLU[sp.yearGan]) {
+          s += 5;
+          reasons.push({ t: 'good', k: '天禄星', w: 5, d: '升学文昌三表之天禄星（原书 p.60，以学生年干' + C.GAN[sp.yearGan] + '查），今正得之。' });
+        }
+      }
+    }
+    // 求医（p.61）：天医方/病药方为方位提示（挂葫芦安床/忌向），天医日从协纪戌起已入神煞；
+    // 原书天医日表正月丑起与协纪异，按权威原则不从；太阳/太阴日原书无起例表，不判
+    if (ev.id === 'qiuyi') {
+      var lmQ = C.mod(info.monthZhi - 2, 12); // 正月=0
+      var TIANYI_FANG = ['卯','亥','丑','未','巳','卯','亥','丑','未','巳','卯','亥'];
+      reasons.push({ t: 'good', k: '天医方', w: 1, d: '本月天医方在' + TIANYI_FANG[lmQ] + '方（原书 p.61，可在此方位挂葫芦、安床）。' });
+      if (zm && zm.people && zm.people[0] && zm.people[0].pillars) {
+        var BINGYAO = ['子','丑','寅','卯','辰','巳','午','未','申','酉','戌','亥'];
+        reasons.push({ t: 'bad', k: '病药方', w: 1, d: '病人年支' + C.ZHI[zm.people[0].pillars.yearZhi] + '之病药方在' + BINGYAO[zm.people[0].pillars.yearZhi] + '方（原书 p.61），求医忌向此方。' });
+      }
+    }
+    // 竖造五黄到山（p.63 忌年五黄、月五黄到山）：年五黄按玄空飞星年盘方位与坐山比对；
+    // 月五黄起例原书未附表，不判。未选坐山只出方位提示
+    if (ev.id === 'shuzhao') {
+      var PALACE = { 1: ['坎','北',['壬','子','癸']], 2: ['坤','西南',['未','坤','申']], 3: ['震','东',['甲','卯','乙']],
+        4: ['巽','东南',['辰','巽','巳']], 5: ['中宫','中',[]], 6: ['乾','西北',['戌','乾','亥']],
+        7: ['兑','西',['庚','酉','辛']], 8: ['艮','东北',['丑','艮','寅']], 9: ['离','南',['丙','午','丁']] };
+      var wuhuang = ((info.y - 2024 + 6) % 9 + 9) % 9 + 1; // 2024甲辰五黄在兑(7)，逐年顺飞
+      var pal = PALACE[wuhuang];
+      if (zs && zs.shan && pal[2].indexOf(zs.shan) >= 0) {
+        s -= 14; vetoHit.push('年五黄到山');
+        reasons.push({ t: 'bad', k: '年五黄到山', w: 14, d: info.y + '年五黄在' + pal[0] + '宫（' + pal[1] + '方），坐' + zs.shan + '山正犯之；原书 p.63 竖造忌年五黄到山。' });
+      } else {
+        reasons.push({ t: 'bad', k: '年五黄方位', w: 1, d: info.y + '年五黄在' + pal[0] + '宫（' + pal[1] + '方' + (pal[2].length ? '，' + pal[2].join('') + '山' : '') + '），竖造忌五黄到山（原书 p.63）' + (zs && zs.shan ? '，今坐' + zs.shan + '山未犯。' : '，选坐山后自动比对。') });
       }
     }
 
@@ -874,7 +1086,106 @@
     };
   }
 
+  /* ---------- 选年选月层 ----------
+     先选年、选月，再落到日：逐年（立春起）逐节气月（月建）全扫日评分汇总。
+     zmList 为主命四柱数组（ZeZhuming.buildPillars 结果，可空），zuoshan 为二十四山名（可空）。
+     years 钳制 1–3 年（全扫约 1096 日，性能可控）。可用吉日＝评分≥68 且无一票否决。 */
+  function yearMonthOutlook(eventId, startYear, years, zmList, zuoshan) {
+    var ev = BY_ID[eventId];
+    if (!ev) return null;
+    var y0 = Math.floor(Number(startYear));
+    if (!isFinite(y0)) y0 = new Date().getFullYear();
+    y0 = Math.max(1901, Math.min(2097, y0));
+    var nYears = Math.max(1, Math.min(3, Math.floor(Number(years)) || 1));
+    var list = (zmList && zmList.length) ? zmList : null;
+    var kind = ev.zm ? ev.zm.kind : 'work';
+    var FANG = { '巳午未': '南', '亥子丑': '北', '申酉戌': '西', '寅卯辰': '东' };
+    var PALACE = { 1: ['坎', '北', ['壬', '子', '癸']], 2: ['坤', '西南', ['未', '坤', '申']],
+      3: ['震', '东', ['甲', '卯', '乙']], 4: ['巽', '东南', ['辰', '巽', '巳']],
+      5: ['中宫', '中', []], 6: ['乾', '西北', ['戌', '乾', '亥']],
+      7: ['兑', '西', ['庚', '酉', '辛']], 8: ['艮', '东北', ['丑', '艮', '寅']],
+      9: ['离', '南', ['丙', '午', '丁']] };
+    var out = { eventId: ev.id, eventName: ev.name, startYear: y0, years: [] };
+
+    for (var yi = 0; yi < nYears; yi++) {
+      var y = y0 + yi;
+      var ygz = C.yearGanZhi(y, C.jdn(y, 6, 1)); // 立春后年干支
+      var sanSha = global.ZeZuoshan ? global.ZeZuoshan.sanShaOf(ygz.zhi) : [];
+      var sanShaNames = sanSha.map(function (z) { return C.ZHI[z]; }).join('');
+      var wuhuang = ((y - 2024 + 6) % 9 + 9) % 9 + 1; // 2024 五黄在兑，逐年顺飞（同竖造五黄口径）
+      var pal = PALACE[wuhuang];
+      var yearObj = {
+        year: y, ganzhi: ygz.name,
+        sanSha: { zhi: sanSha, names: sanShaNames, fang: FANG[sanShaNames] || '' },
+        wuhuang: { palace: pal[0], fang: pal[1], shan: pal[2].slice() },
+        warnings: [], months: []
+      };
+      // 入宅/安葬（及同类风水事）年三煞坐山警告：协纪卷34「坐三煞不能制」
+      if (zuoshan && global.ZeZuoshan && global.ZeZuoshan.GONG_OF[zuoshan] != null) {
+        var gong = global.ZeZuoshan.GONG_OF[zuoshan];
+        if (sanSha.indexOf(gong) >= 0 && (ev.id === 'ruzai' || ev.id === 'anzang' || NATURE[ev.id] === 'feng')) {
+          yearObj.warnings.push(y + '年（' + ygz.name + '）三煞在' + sanShaNames + '方（' +
+            yearObj.sanSha.fang + '），坐' + zuoshan + '山犯年三煞；协纪卷34谓坐三煞不能制，' +
+            ev.name + '宜另择年份或坐向。');
+        }
+        if (pal[2].indexOf(zuoshan) >= 0) {
+          yearObj.warnings.push(y + '年五黄在' + pal[0] + '宫（' + pal[1] + '方），坐' + zuoshan +
+            '山犯年五黄到山，动土修造宜避（原书 p.63）。');
+        }
+      }
+
+      // 十二节气月：立春寅月起，至次年立春前一日
+      var terms = C.termsOfYear(y), termsNext = C.termsOfYear(y + 1);
+      for (var mi = 0; mi < 12; mi++) {
+        var jie = terms[mi * 2]; // 立春/惊蛰/清明…小寒
+        var jieNext = mi < 11 ? terms[(mi + 1) * 2] : termsNext[0];
+        var monthZhi = (2 + mi) % 12;
+        var days = jieNext.jdn - jie.jdn;
+        var good = 0, sum = 0, best = null;
+        for (var di = 0; di < days; di++) {
+          var o = C.fromJDN(jie.jdn + di);
+          var info = C.dayInfo(new Date(o.y, o.m - 1, o.d));
+          if (!info) continue;
+          var ss = global.ZeShensha.evaluate(info);
+          var zm = (list && global.ZeZhuming) ? global.ZeZhuming.analyze(info, list,
+            { kind: kind, shan: zuoshan || null, eventId: ev.id }) : null;
+          var zs = null;
+          if (zuoshan && global.ZeZuoshan) {
+            zs = global.ZeZuoshan.analyze(info, zuoshan, ss,
+              { mainGan: list ? list[0].yearGan : null, mainZhi: list ? list[0].yearZhi : null });
+            if (zs) zs.scene = 'build';
+          }
+          var sc = scoreDay(ev, info, ss, zm, zs, {});
+          sum += sc.score;
+          if (sc.score >= 68 && !sc.veto.length) good++;
+          if (!best || sc.score > best.score) {
+            best = { date: o.y + '-' + (o.m < 10 ? '0' : '') + o.m + '-' + (o.d < 10 ? '0' : '') + o.d,
+              score: sc.score, label: sc.label, ganzhi: info.gz.day.name };
+          }
+        }
+        var mObj = {
+          index: mi, monthZhi: monthZhi, name: C.ZHI[monthZhi] + '月', jie: jie.name,
+          from: jie.y + '-' + jie.m + '-' + jie.d, days: days,
+          goodDays: good, bestScore: best ? best.score : null,
+          avgScore: days ? Math.round(sum / days * 10) / 10 : null, best: best
+        };
+        // 嫁娶/订婚利月：以女命年支查农历月（取节气月首日农历月，闰月同名月同论，同 monthLuck 口径）
+        if ((ev.id === 'jiaqu' || ev.id === 'dinghun') && list && global.ZeZhuming) {
+          var lc0 = C.toLunar(jie.jdn);
+          if (lc0) {
+            var ml = global.ZeZhuming.monthLuck(list[0].yearZhi, lc0.month);
+            if (ml) { mObj.liYue = ml.kind; mObj.lunarMonth = lc0.month; }
+          }
+        }
+        yearObj.months.push(mObj);
+      }
+      out.years.push(yearObj);
+    }
+    return out;
+  }
+
   global.ZeEvents = {
-    EVENTS: EVENTS, CATS: CATS, BY_ID: BY_ID, ZS_SCENE: ZS_SCENE, scoreDay: scoreDay
+    EVENTS: EVENTS, CATS: CATS, BY_ID: BY_ID, ZS_SCENE: ZS_SCENE, scoreDay: scoreDay,
+    yearMonthOutlook: yearMonthOutlook
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,11 +1,11 @@
 /* 择吉一本通 service worker：HTML network-first（发版即见新版，离线回落缓存），
    静态资源 cache-first + 后台更新。发版改 CACHE 版本号与 ?v= 参数。 */
-var CACHE = 'zeji-v151';
+var CACHE = 'zeji-v152';
 var ASSETS = [
   './', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png',
-  './css/style.css?v=151',
-  './js/calendar.js?v=151', './js/zuoshan.js?v=151', './js/zhuming.js?v=151',
-  './js/shensha.js?v=151', './js/events.js?v=151', './js/app.js?v=151'
+  './css/style.css?v=152',
+  './js/calendar.js?v=152', './js/zuoshan.js?v=152', './js/zhuming.js?v=152',
+  './js/shensha.js?v=152', './js/events.js?v=152', './js/app.js?v=152'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); })

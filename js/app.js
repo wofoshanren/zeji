@@ -3,7 +3,7 @@
  * ============================================================ */
 (function () {
   'use strict';
-  var APP_VERSION = 'v15.1 · 2026-12-28'; /* 与 index.html 资源 ?v=151、页脚同步 */
+  var APP_VERSION = 'v15.2 · 2026-12-31'; /* 与 index.html 资源 ?v=152、页脚同步 */
 
   var C = window.ZeCalendar, S = window.ZeShensha, E = window.ZeEvents,
       Z = window.ZeZhuming, Q = window.ZeZuoshan;
@@ -171,12 +171,31 @@
   function tsBaseLabel() {
     return state.longitude != null ? '东经 ' + state.longitude + '°' : state.region;
   }
-  /* 1986–1991 年中国实行夏令时，钟表快 1 小时：只提示，不自动扣 */
+  /* 1986–1991 年中国实行夏令时，钟表快 1 小时：只提示，不自动扣。
+     按 calendar.js 的逐年确切区间判定（农历生日先换公历），不再只看年份：
+     起日 02:00 前为标准时、02:00–02:59 为拨快跳过的钟点；止日 01:00–01:59
+     为拨回重叠的钟点、02:00 起恢复标准时。只填年份者无从判定，不提示。 */
   function dstWarn(b) {
-    if (!b) return '';
-    var p = normalizeBirth(b);
-    return (p.y >= 1986 && p.y <= 1991)
-      ? '1986–1991 年夏令时期间钟点可能快 1 小时，请核对后手动减 1 小时再填' : '';
+    var sd = birthSolarDate(b);
+    if (!sd || !C || typeof C.dstRange !== 'function') return '';
+    var r = C.dstRange(sd.y);
+    if (!r) return '';
+    var md = sd.m * 100 + sd.d;
+    var startMd = r.startMonth * 100 + r.startDay;
+    var endMd = r.endMonth * 100 + r.endDay;
+    if (md < startMd || md > endMd) return '';
+    var clock = validClock(b.clock);
+    var mins = clock ? minutesOf(clock) : null;
+    if (md === startMd && mins != null) {
+      if (mins < 120) return '';
+      if (mins < 180) return sd.y + ' 年夏令时起日 02:00 拨快至 03:00，' + clock + ' 这个钟点当日不存在，请核对出生记录';
+    }
+    if (md === endMd && mins != null && mins >= 120) return '';
+    var span = r.startMonth + ' 月 ' + r.startDay + ' 日 02:00 至 ' + r.endMonth + ' 月 ' + r.endDay + ' 日 02:00';
+    if (md === endMd && mins != null && mins >= 60) {
+      return sd.y + ' 年夏令时止日 01:00–01:59 出现两次（' + span + '），若为拨回前钟点快 1 小时，请核对后手动减 1 小时再填';
+    }
+    return '出生日期落在 ' + sd.y + ' 年夏令时内（' + span + '），钟点可能快 1 小时，请核对后手动减 1 小时再填';
   }
   function fmtHM(m) {
     m = Math.round(m);

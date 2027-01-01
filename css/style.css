@@ -2101,3 +2101,14 @@ body.no-save #zmHost .zm-card { border-style: dashed; }
   .zm-timerow { grid-template-columns: 108px 1fr; }
   .zm-timerow .zm-clock, .zm-timerow .zm-hour { font-size: 16px; } /* 防 iOS 聚焦缩放 */
 }
+
+/* ---- v15.3 手机端抽屉头修复 ---- */
+@media (max-width:760px){
+  .drawer { width:100vw; }
+  .drawer-head { flex-wrap:wrap; padding:14px 16px 12px; gap:10px; }
+  .drawer-title { flex:1 1 100%; order:1; }
+  .drawer-title .dt-date { font-size:19px; }
+  .drawer-nav { order:2; flex-wrap:wrap; }
+  .drawer-close { order:3; margin-left:auto; }
+  .drawer-body { padding:16px 16px 40px; }
+}

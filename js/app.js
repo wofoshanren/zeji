@@ -3,7 +3,7 @@
  * ============================================================ */
 (function () {
   'use strict';
-  var APP_VERSION = 'v15.2 · 2026-12-31'; /* 与 index.html 资源 ?v=152、页脚同步 */
+  var APP_VERSION = 'v15.3 · 2026-12-31'; /* 与 index.html 资源 ?v=153、页脚同步 */
 
   var C = window.ZeCalendar, S = window.ZeShensha, E = window.ZeEvents,
       Z = window.ZeZhuming, Q = window.ZeZuoshan;

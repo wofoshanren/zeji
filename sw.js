@@ -3,9 +3,9 @@
 var CACHE = 'zeji-v152';
 var ASSETS = [
   './', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png',
-  './css/style.css?v=152',
-  './js/calendar.js?v=152', './js/zuoshan.js?v=152', './js/zhuming.js?v=152',
-  './js/shensha.js?v=152', './js/events.js?v=152', './js/app.js?v=152'
+  './css/style.css?v=153',
+  './js/calendar.js?v=153', './js/zuoshan.js?v=153', './js/zhuming.js?v=153',
+  './js/shensha.js?v=153', './js/events.js?v=153', './js/app.js?v=153'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); })
